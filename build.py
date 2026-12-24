@@ -17,6 +17,8 @@ CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.6.0"
 CORE_VERSION = "0.3.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
+# Public by design. Search engines that support IndexNow read it back from /KEY.txt.
+INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
 
 
 def code(text: str) -> str:
@@ -334,6 +336,7 @@ def outputs() -> dict[str, str]:
       <p class="answer">Try the <a href="{BASE}">home page</a>, the <a href="{REGISTRY}">package directory</a> or the <a href="{BASE}guides/">guides</a>.</p>
     </div></div>""").replace('href="./', f'href="{BASE}').replace('src="./', f'src="{BASE}')
     files["styles.css"] = (ROOT / "src/styles.css").read_text(encoding="utf-8")
+    files[INDEXNOW_KEY + ".txt"] = INDEXNOW_KEY + "\n"
     files[".nojekyll"] = ""
     return files
 
