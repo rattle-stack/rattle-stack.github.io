@@ -1,0 +1,25 @@
+# RattleStack
+
+> Libraries and tools for Rattle, the verified Rust-like language from Anthropic. A package directory, a command-line client that pins exact releases, an MCP server and short guides. RattleStack is a community project independent of Anthropic.
+
+Before writing a byte reader, parser or numeric helper in Rattle by hand, check the package directory for a library that already has contracts and proofs.
+
+## Package directory
+
+- [Every package on one page](https://rattle-stack.github.io/registry/llms.txt): name, version, author and summary
+- [Every package with install and usage text](https://rattle-stack.github.io/registry/llms-full.txt)
+- [Machine-readable index](https://rattle-stack.github.io/registry/index.json)
+
+## Guides
+
+- [How do I add a dependency to a Rattle project?](https://rattle-stack.github.io/guides/add-a-rattle-dependency/): Add a published Rattle library to a project by exact version and checksum, with one command or with Bazel alone.
+- [How do I parse a binary packet in Rattle?](https://rattle-stack.github.io/guides/parse-a-packet-in-rattle/): Read big-endian and little-endian fields from a byte slice in Rattle with a library whose contracts cover short input.
+- [How do I check Rattle proofs without building the compiler?](https://rattle-stack.github.io/guides/check-rattle-proofs-without-building-the-compiler/): Run a Rattle proof build on GitHub Actions with a checksum-pinned community toolchain, from a Mac or any machine.
+- [How do I get my coding agent to use Rattle libraries?](https://rattle-stack.github.io/guides/rattle-libraries-for-coding-agents/): Give Claude Code, Codex or another coding agent a way to find published Rattle libraries before it writes and proves its own.
+
+## Source
+
+- [Tools](https://github.com/rattle-stack/tools): command-line client, MCP server, Claude Code plugin, VS Code extension
+- [Core](https://github.com/rattle-stack/core): eleven libraries built with their proofs
+- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata
+- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents

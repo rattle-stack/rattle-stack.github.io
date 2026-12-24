@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I check Rattle proofs without building the compiler? · RattleStack</title>
+  <meta name="description" content="Run a Rattle proof build on GitHub Actions with a checksum-pinned community toolchain, from a Mac or any machine.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-rattle-proofs-without-building-the-compiler/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I check Rattle proofs without building the compiler? · RattleStack">
+  <meta property="og:description" content="Run a Rattle proof build on GitHub Actions with a checksum-pinned community toolchain, from a Mac or any machine.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-rattle-proofs-without-building-the-compiler/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I check Rattle proofs without building the compiler?</h1>
+        <p class="answer">Upstream ships no binaries and its compiler takes hours to build from source. <code>rattle-stack setup</code> writes a project with a manual GitHub Actions workflow that installs a checksum-pinned community build of the toolchain, then builds your library with its proofs and runs an example.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+
+<h2>Create the project</h2>
+<pre><code>python3 -m pip install &quot;rattle-init==0.6.0&quot;
+rattle-stack setup packets
+cd packets
+rattle-stack lock --check
+rattle-stack check --dry-run</code></pre>
+<p>Setup makes no network requests and runs no compiler. It writes the library, a small example program, <code>.devcontainer/devcontainer.json</code> and <code>.github/workflows/rattle.yml</code>. The <a href="https://github.com/rattle-stack/tools/blob/main/init/SETUP.md">setup guide</a> describes each file.</p>
+
+<h2>Run the proof build on GitHub</h2>
+<ol>
+  <li>Review the generated workflow, then put the project at the root of a repository you control, on its default branch.</li>
+  <li>Open <strong>Actions</strong>, choose <strong>Check Rattle</strong> and press <strong>Run workflow</strong>.</li>
+  <li>A green run means the library built with its proofs and the example exited with zero.</li>
+</ol>
+<p>The workflow has no push or pull request trigger, asks for read-only repository contents and uploads nothing. The checkout action and the toolchain installer are pinned by commit, and the installer checks the toolchain archive's SHA-256.</p>
+
+<h2>On your own Linux machine</h2>
+<p>You need x86-64 Linux with AVX2, GCC, Bazel 9.3.1 and at least 16 GiB of memory. Open the folder with <strong>Dev Containers: Reopen in Container</strong>, or set <code>RATTLE_HOME</code> to a toolchain you built, and run the command printed by <code>rattle-stack check --dry-run</code>. A container cannot add CPU features, so an Apple silicon Mac needs the GitHub route.</p>
+
+<div class="note"><p><strong>What you are trusting.</strong> The compiler is part of what a proof rests on. This route uses <a href="https://github.com/rattle-tools/setup-rattle">a community build</a> of Anthropic's research preview, pinned by checksum. It is not built by Anthropic or by RattleStack. If that matters for your work, bootstrap the compiler from <a href="https://github.com/anthropics/rattle">upstream source</a> and point <code>RATTLE_HOME</code> at it.</p></div>
+
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

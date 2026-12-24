@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I parse a binary packet in Rattle? · RattleStack</title>
+  <meta name="description" content="Read big-endian and little-endian fields from a byte slice in Rattle with a library whose contracts cover short input.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/parse-a-packet-in-rattle/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I parse a binary packet in Rattle? · RattleStack">
+  <meta property="og:description" content="Read big-endian and little-endian fields from a byte slice in Rattle with a library whose contracts cover short input.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/parse-a-packet-in-rattle/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I parse a binary packet in Rattle?</h1>
+        <p class="answer">Use the <code>binary</code> library from RattleStack Core. <code>read_u16_be(bytes, cursor)</code> returns the next cursor, the value and a success flag, and its contract says the cursor does not move when the input is too short. You call it and state what your own function promises.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+
+<h2>A length field at the front of a packet</h2>
+<p>This is the file that <code>rattle-stack new packets --with core-binary@0.3.0</code> writes to <code>src/lib.rt</code>.</p>
+<pre><code>use stack_binary::read_u16_be;
+
+ghost { from native.List use get_or };
+
+/// Read a big-endian length at the front of a packet.
+#[total]
+pub fn packet_length(data: &amp;[u8]) -&gt; (usize, u16, bool)
+    ensures short { length data.now &lt; 2 → result.0 ≡ 0 × result.2 ≡ false }
+    ensures empty { length data.now &lt; 2 → result.1 ≡ 0 }
+    ensures full { 2 ≤ length data.now → result.0 ≡ 2 × result.2 ≡ true }
+    ensures word {
+        2 ≤ length data.now →
+            result.1 ≡ get_or data.now 0 0 * 256 + get_or data.now 1 0
+    }
+{
+    read_u16_be(data, 0)
+}</code></pre>
+<p>In words: with fewer than two bytes the function returns cursor 0, value 0 and <code>false</code>. With two or more it returns cursor 2, <code>true</code>, and the first byte times 256 plus the second. The compiler has to prove each <code>ensures</code> clause from the contract of <code>read_u16_be</code>, so a reader that swapped the two bytes would fail to build.</p>
+
+<h2>What the library gives you</h2>
+<ul>
+  <li><strong>binary</strong> reads and writes 16-bit and 32-bit words in either byte order. A short read keeps the caller's cursor, and a short write leaves the buffer unchanged. See <a href="https://github.com/rattle-stack/core/blob/v0.3.0/binary/src/lib.rt">the contracts in its source</a>.</li>
+  <li><strong>frames</strong> reads a two-byte length header and tells a split frame from an oversized or truncated one.</li>
+  <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
+  <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
+</ul>
+<p>All eleven libraries are in <a href="https://rattle-stack.github.io/registry/packages/">the directory</a> with their install lines.</p>
+
+<h2>Try it</h2>
+<pre><code>python3 -m pip install &quot;rattle-init==0.6.0&quot;
+rattle-stack new packets --with core-binary@0.3.0
+cd packets
+rattle-stack lock --check
+rattle-stack check --dry-run</code></pre>
+<p>The last command prints the Bazel command for a Linux machine with the Rattle toolchain and runs nothing.</p>
+
+<div class="note"><p><strong>What is proved.</strong> Core's <a href="https://github.com/rattle-stack/core/actions/workflows/verify.yml">Linux runs</a> build every library with its proofs and run negative controls that must fail with a specific proof error. A proof covers the written contracts. It does not show that the contract asks for the right thing for your protocol, so read the clauses you rely on.</p></div>
+
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

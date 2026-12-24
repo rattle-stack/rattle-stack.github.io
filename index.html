@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>RattleStack · Libraries and tools for Rattle</title>
+  <meta name="description" content="Find Rattle libraries with contracts and proofs, pin an exact release and see what an upgrade changes.">
+  <link rel="canonical" href="https://rattle-stack.github.io/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="RattleStack · Libraries and tools for Rattle">
+  <meta property="og:description" content="Find Rattle libraries with contracts and proofs, pin an exact release and see what an upgrade changes.">
+  <meta property="og:url" content="https://rattle-stack.github.io/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="./assets/rattlestack.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="./" class="brand"><img src="./assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="./guides/">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker">Libraries and tools for Rattle</p>
+        <h1>Use a proved library before you write your own.</h1>
+        <p class="answer">RattleStack is a package directory and a small command-line tool for <a href="https://github.com/anthropics/rattle">Rattle</a>, Anthropic's verified Rust-like language. Find a library, pin its exact release, and see what an upgrade changes in its contracts.</p>
+        <div class="actions">
+          <a class="button" href="https://rattle-stack.github.io/registry/">Browse packages</a>
+          <a class="button plain" href="./guides/">Read the guides</a>
+        </div>
+      </div>
+    </div>
+    <div class="home">
+      <div class="wrap">
+        <h2>Try it in a minute</h2>
+        <p>Python 3.11 or newer. No compiler is installed and no package code runs.</p>
+        <pre><code>python3 -m pip install &quot;rattle-init==0.6.0&quot;
+rattle-stack search packet
+rattle-stack new packets --with core-binary@0.3.0</code></pre>
+        <h2>Guides</h2>
+        <ul class="cards"><li><a class="card" href="./guides/add-a-rattle-dependency/"><strong>How do I add a dependency to a Rattle project?</strong><span>Add a published Rattle library to a project by exact version and checksum, with one command or with Bazel alone.</span></a></li><li><a class="card" href="./guides/parse-a-packet-in-rattle/"><strong>How do I parse a binary packet in Rattle?</strong><span>Read big-endian and little-endian fields from a byte slice in Rattle with a library whose contracts cover short input.</span></a></li><li><a class="card" href="./guides/check-rattle-proofs-without-building-the-compiler/"><strong>How do I check Rattle proofs without building the compiler?</strong><span>Run a Rattle proof build on GitHub Actions with a checksum-pinned community toolchain, from a Mac or any machine.</span></a></li><li><a class="card" href="./guides/rattle-libraries-for-coding-agents/"><strong>How do I get my coding agent to use Rattle libraries?</strong><span>Give Claude Code, Codex or another coding agent a way to find published Rattle libraries before it writes and proves its own.</span></a></li></ul>
+        <h2>Projects</h2>
+        <ul class="cards">
+          <li><a class="card" href="https://rattle-stack.github.io/registry/"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
+          <li><a class="card" href="https://github.com/rattle-stack/core"><strong>Core libraries</strong><span>Eleven libraries for bytes, frames, text, queues and small numerics, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="https://github.com/rattle-stack/tools"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
+          <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
+        </ul>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="./llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

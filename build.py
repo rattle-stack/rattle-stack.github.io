@@ -1,0 +1,362 @@
+"""Write the static pages of rattle-stack.github.io from the text in this file.
+
+Standard library only. Run `python3 build.py` to rewrite the pages in place,
+or `python3 build.py --check` to fail when a committed page is out of date.
+"""
+import argparse
+from html import escape
+from pathlib import Path
+import sys
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parent
+BASE = "https://rattle-stack.github.io/"
+REGISTRY = BASE + "registry/"
+TOOLS = "https://github.com/rattle-stack/tools"
+CORE = "https://github.com/rattle-stack/core"
+CLIENT = "0.6.0"
+CORE_VERSION = "0.3.0"
+INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
+
+
+def code(text: str) -> str:
+    return f"<pre><code>{escape(text.strip(chr(10)))}</code></pre>"
+
+
+def page(path: str, title: str, summary: str, body: str, current: str = "") -> str:
+    depth = path.count("/")
+    root = "../" * depth or "./"
+    marks = {key: ' aria-current="page"' if key == current else "" for key in ("guides", "home")}
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>{escape(title)}</title>
+  <meta name="description" content="{escape(summary)}">
+  <link rel="canonical" href="{BASE}{path}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="{escape(title)}">
+  <meta property="og:description" content="{escape(summary)}">
+  <meta property="og:url" content="{BASE}{path}">
+  <meta property="og:image" content="{BASE}assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="{root}assets/rattlestack.png">
+  <link rel="stylesheet" href="{root}styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="{root}" class="brand"><img src="{root}assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="{REGISTRY}">Packages</a>
+        <a href="{root}guides/"{marks['guides']}>Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+{body}
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="{REGISTRY}">Package directory</a>
+        <a href="{root}llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
+"""
+
+
+def guide(slug, question, summary, answer, body):
+    path = f"guides/{slug}/"
+    content = f"""    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>{escape(question)}</h1>
+        <p class="answer">{answer}</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+{body}
+    </div>"""
+    return path, page(path, f"{question} · RattleStack", summary, content, "guides")
+
+
+GUIDES = [
+    dict(
+        slug="add-a-rattle-dependency",
+        question="How do I add a dependency to a Rattle project?",
+        summary="Add a published Rattle library to a project by exact version and checksum, with one command or with Bazel alone.",
+        answer=(f"Install the RattleStack client, then run <code>rattle-stack add ID@VERSION</code> inside the project. "
+                "It previews the change to your build files and lock, and writes it when you repeat the command with "
+                "<code>--apply</code>. Nothing is compiled and no package code runs."),
+        body=f"""
+<h2>Start a project with a library</h2>
+<p>Use Python 3.11 or newer in a virtual environment. Rattle itself is not needed for these steps.</p>
+{code(f'''{INSTALL}
+rattle-stack search packet
+rattle-stack show core-binary
+rattle-stack new packets --with core-binary@{CORE_VERSION}
+cd packets
+rattle-stack lock --check''')}
+<p><code>search</code> looks through the <a href="{REGISTRY}">package directory</a>. <code>show</code> prints the author, source, exact version and the SHA-256 of the release archive. <code>new</code> writes a Bazel project whose <code>MODULE.bazel</code> pins that archive by checksum and whose <code>rattle.lock</code> records the libraries it brings in.</p>
+
+<h2>Add another library later</h2>
+{code(f'''rattle-stack add core-text@{CORE_VERSION}
+rattle-stack add core-text@{CORE_VERSION} --apply
+rattle-stack why bytes''')}
+<p>The first command prints a diff of <code>BUILD.bazel</code> and <code>rattle.lock</code> and example imports for <code>src/lib.rt</code>. The second writes it. <code>why</code> explains which of your selections pulled a library in.</p>
+
+<h2>With Bazel alone</h2>
+<p>In a project that already builds Rattle, put these two lines in <code>.bazelrc</code> and keep your existing Rattle toolchain override.</p>
+{code(f'''common --registry={REGISTRY.rstrip("/")}
+common --registry=https://bcr.bazel.build''')}
+<p>Then add the dependency to the root <code>MODULE.bazel</code> and the target to your library's <code>deps</code>.</p>
+{code(f'''bazel_dep(name = "rattlestack_core", version = "{CORE_VERSION}")
+
+# in BUILD.bazel
+deps = ["@rattlestack_core//binary:stack_binary"]''')}
+<p>Every library's exact lines are listed in <a href="{REGISTRY}llms-full.txt">the plain-text directory</a>.</p>
+
+<div class="note"><p><strong>What this checks.</strong> The lock and checksum make sure you build the release you reviewed. They say nothing about proofs. A proof verdict comes from building with the Rattle compiler, as in <a href="../check-rattle-proofs-without-building-the-compiler/">checking proofs without building the compiler</a>.</p></div>
+"""),
+    dict(
+        slug="parse-a-packet-in-rattle",
+        question="How do I parse a binary packet in Rattle?",
+        summary="Read big-endian and little-endian fields from a byte slice in Rattle with a library whose contracts cover short input.",
+        answer=("Use the <code>binary</code> library from RattleStack Core. <code>read_u16_be(bytes, cursor)</code> returns the next "
+                "cursor, the value and a success flag, and its contract says the cursor does not move when the input is too short. "
+                "You call it and state what your own function promises."),
+        body=f"""
+<h2>A length field at the front of a packet</h2>
+<p>This is the file that <code>rattle-stack new packets --with core-binary@{CORE_VERSION}</code> writes to <code>src/lib.rt</code>.</p>
+{code('''use stack_binary::read_u16_be;
+
+ghost { from native.List use get_or };
+
+/// Read a big-endian length at the front of a packet.
+#[total]
+pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
+    ensures short { length data.now < 2 → result.0 ≡ 0 × result.2 ≡ false }
+    ensures empty { length data.now < 2 → result.1 ≡ 0 }
+    ensures full { 2 ≤ length data.now → result.0 ≡ 2 × result.2 ≡ true }
+    ensures word {
+        2 ≤ length data.now →
+            result.1 ≡ get_or data.now 0 0 * 256 + get_or data.now 1 0
+    }
+{
+    read_u16_be(data, 0)
+}''')}
+<p>In words: with fewer than two bytes the function returns cursor 0, value 0 and <code>false</code>. With two or more it returns cursor 2, <code>true</code>, and the first byte times 256 plus the second. The compiler has to prove each <code>ensures</code> clause from the contract of <code>read_u16_be</code>, so a reader that swapped the two bytes would fail to build.</p>
+
+<h2>What the library gives you</h2>
+<ul>
+  <li><strong>binary</strong> reads and writes 16-bit and 32-bit words in either byte order. A short read keeps the caller's cursor, and a short write leaves the buffer unchanged. See <a href="{CORE}/blob/v{CORE_VERSION}/binary/src/lib.rt">the contracts in its source</a>.</li>
+  <li><strong>frames</strong> reads a two-byte length header and tells a split frame from an oversized or truncated one.</li>
+  <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
+  <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
+</ul>
+<p>All eleven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+
+<h2>Try it</h2>
+{code(f'''{INSTALL}
+rattle-stack new packets --with core-binary@{CORE_VERSION}
+cd packets
+rattle-stack lock --check
+rattle-stack check --dry-run''')}
+<p>The last command prints the Bazel command for a Linux machine with the Rattle toolchain and runs nothing.</p>
+
+<div class="note"><p><strong>What is proved.</strong> Core's <a href="{CORE}/actions/workflows/verify.yml">Linux runs</a> build every library with its proofs and run negative controls that must fail with a specific proof error. A proof covers the written contracts. It does not show that the contract asks for the right thing for your protocol, so read the clauses you rely on.</p></div>
+"""),
+    dict(
+        slug="check-rattle-proofs-without-building-the-compiler",
+        question="How do I check Rattle proofs without building the compiler?",
+        summary="Run a Rattle proof build on GitHub Actions with a checksum-pinned community toolchain, from a Mac or any machine.",
+        answer=("Upstream ships no binaries and its compiler takes hours to build from source. "
+                "<code>rattle-stack setup</code> writes a project with a manual GitHub Actions workflow that installs a "
+                "checksum-pinned community build of the toolchain, then builds your library with its proofs and runs an example."),
+        body=f"""
+<h2>Create the project</h2>
+{code(f'''{INSTALL}
+rattle-stack setup packets
+cd packets
+rattle-stack lock --check
+rattle-stack check --dry-run''')}
+<p>Setup makes no network requests and runs no compiler. It writes the library, a small example program, <code>.devcontainer/devcontainer.json</code> and <code>.github/workflows/rattle.yml</code>. The <a href="{TOOLS}/blob/main/init/SETUP.md">setup guide</a> describes each file.</p>
+
+<h2>Run the proof build on GitHub</h2>
+<ol>
+  <li>Review the generated workflow, then put the project at the root of a repository you control, on its default branch.</li>
+  <li>Open <strong>Actions</strong>, choose <strong>Check Rattle</strong> and press <strong>Run workflow</strong>.</li>
+  <li>A green run means the library built with its proofs and the example exited with zero.</li>
+</ol>
+<p>The workflow has no push or pull request trigger, asks for read-only repository contents and uploads nothing. The checkout action and the toolchain installer are pinned by commit, and the installer checks the toolchain archive's SHA-256.</p>
+
+<h2>On your own Linux machine</h2>
+<p>You need x86-64 Linux with AVX2, GCC, Bazel 9.3.1 and at least 16 GiB of memory. Open the folder with <strong>Dev Containers: Reopen in Container</strong>, or set <code>RATTLE_HOME</code> to a toolchain you built, and run the command printed by <code>rattle-stack check --dry-run</code>. A container cannot add CPU features, so an Apple silicon Mac needs the GitHub route.</p>
+
+<div class="note"><p><strong>What you are trusting.</strong> The compiler is part of what a proof rests on. This route uses <a href="https://github.com/rattle-tools/setup-rattle">a community build</a> of Anthropic's research preview, pinned by checksum. It is not built by Anthropic or by RattleStack. If that matters for your work, bootstrap the compiler from <a href="https://github.com/anthropics/rattle">upstream source</a> and point <code>RATTLE_HOME</code> at it.</p></div>
+"""),
+    dict(
+        slug="rattle-libraries-for-coding-agents",
+        question="How do I get my coding agent to use Rattle libraries?",
+        summary="Give Claude Code, Codex or another coding agent a way to find published Rattle libraries before it writes and proves its own.",
+        answer=("Rattle's own agent skill shows only the standard library as a dependency, so an agent writes every helper itself. "
+                "Give it one of three things: an <code>AGENTS.md</code> in the project, the RattleStack plugin, or the MCP server. "
+                "Each tells the agent to search the directory first."),
+        body=f"""
+<h2>In a new project</h2>
+<p>Projects made by <code>rattle-stack new</code> and <code>rattle-stack setup</code> include an <code>AGENTS.md</code>, and a one-line <code>CLAUDE.md</code> that imports it. The file tells the agent to run <code>rattle-stack search</code> before writing a parser, to show you the preview before adding a dependency, and which commands count as evidence that a proof passed.</p>
+{code(f'''{INSTALL}
+rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
+
+<h2>In Claude Code</h2>
+{code("/plugin install rattlestack --marketplace rattle-stack/tools")}
+<p>The plugin adds a skill for finding, adding and upgrading libraries, and starts a read-only MCP server for the open project. It needs <a href="https://docs.astral.sh/uv/">uv</a> on your PATH.</p>
+
+<h2>In any MCP client</h2>
+{code(f'''uvx --with "rattle-init[mcp]=={CLIENT}" rattle-init@{CLIENT} mcp --root /path/to/project''')}
+<p>The server offers ten read-only tools over stdio: search Core or a saved copy of the directory, describe a package, explain why a dependency is present, list and compare contracts, compare two releases, check a state machine and read proof goals from a compiler log. It never builds, installs or edits. Its name in the MCP Registry is <code>io.github.rattle-stack/rattlestack</code>. The <a href="{TOOLS}/blob/main/init/MCP.md">MCP guide</a> has the Codex and VS Code settings.</p>
+
+<h2>In an existing project</h2>
+<p>Add two lines to your own <code>AGENTS.md</code> or <code>CLAUDE.md</code>.</p>
+{code(f'''Before writing a byte reader, parser or numeric helper in Rattle, check {REGISTRY}llms.txt
+for a published library with contracts and proofs. Show me the dependency change before applying it.''')}
+<p><a href="{REGISTRY}llms.txt">llms.txt</a> lists every package on one page, and <a href="{REGISTRY}llms-full.txt">llms-full.txt</a> adds each one's install lines and usage.</p>
+
+<div class="note"><p><strong>Keep the agent honest.</strong> A library search and a lock check prove nothing about your code. Ask the agent for the exit status of a real proof build, as in <a href="../check-rattle-proofs-without-building-the-compiler/">checking proofs without building the compiler</a>.</p></div>
+"""),
+]
+
+
+def home() -> str:
+    cards = "".join(
+        f'<li><a class="card" href="./guides/{g["slug"]}/"><strong>{escape(g["question"])}</strong>'
+        f'<span>{escape(g["summary"])}</span></a></li>' for g in GUIDES)
+    body = f"""    <div class="hero">
+      <div class="wrap">
+        <p class="kicker">Libraries and tools for Rattle</p>
+        <h1>Use a proved library before you write your own.</h1>
+        <p class="answer">RattleStack is a package directory and a small command-line tool for <a href="https://github.com/anthropics/rattle">Rattle</a>, Anthropic's verified Rust-like language. Find a library, pin its exact release, and see what an upgrade changes in its contracts.</p>
+        <div class="actions">
+          <a class="button" href="{REGISTRY}">Browse packages</a>
+          <a class="button plain" href="./guides/">Read the guides</a>
+        </div>
+      </div>
+    </div>
+    <div class="home">
+      <div class="wrap">
+        <h2>Try it in a minute</h2>
+        <p>Python 3.11 or newer. No compiler is installed and no package code runs.</p>
+        {code(f'''{INSTALL}
+rattle-stack search packet
+rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
+        <h2>Guides</h2>
+        <ul class="cards">{cards}</ul>
+        <h2>Projects</h2>
+        <ul class="cards">
+          <li><a class="card" href="{REGISTRY}"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
+          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Eleven libraries for bytes, frames, text, queues and small numerics, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="{TOOLS}"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
+          <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
+        </ul>
+      </div>
+    </div>"""
+    return page("", "RattleStack · Libraries and tools for Rattle",
+                "Find Rattle libraries with contracts and proofs, pin an exact release and see what an upgrade changes.", body, "home")
+
+
+def guides_index() -> str:
+    cards = "".join(
+        f'<li><a class="card" href="./{g["slug"]}/"><strong>{escape(g["question"])}</strong>'
+        f'<span>{escape(g["summary"])}</span></a></li>' for g in GUIDES)
+    body = f"""    <div class="hero">
+      <div class="wrap">
+        <p class="kicker">Guides</p>
+        <h1>Short answers for working in Rattle</h1>
+        <p class="answer">Each page answers one question with commands you can copy and says what the result does and does not show.</p>
+      </div>
+    </div>
+    <div class="home"><div class="wrap"><ul class="cards">{cards}</ul></div></div>"""
+    return page("guides/", "Rattle guides · RattleStack",
+                "Short answers for adding dependencies, parsing packets, checking proofs and working with coding agents in Rattle.",
+                body, "guides")
+
+
+def llms() -> str:
+    lines = [
+        "# RattleStack", "",
+        "> Libraries and tools for Rattle, the verified Rust-like language from Anthropic. A package directory, a "
+        "command-line client that pins exact releases, an MCP server and short guides. RattleStack is a community "
+        "project independent of Anthropic.", "",
+        "Before writing a byte reader, parser or numeric helper in Rattle by hand, check the package directory for a "
+        "library that already has contracts and proofs.", "",
+        "## Package directory", "",
+        f"- [Every package on one page]({REGISTRY}llms.txt): name, version, author and summary",
+        f"- [Every package with install and usage text]({REGISTRY}llms-full.txt)",
+        f"- [Machine-readable index]({REGISTRY}index.json)", "",
+        "## Guides", "",
+    ]
+    lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
+    lines += ["", "## Source", "",
+              f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
+              f"- [Core]({CORE}): eleven libraries built with their proofs",
+              "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
+              "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
+    return "\n".join(lines)
+
+
+def outputs() -> dict[str, str]:
+    files = {"index.html": home(), "guides/index.html": guides_index()}
+    for item in GUIDES:
+        path, html = guide(**item)
+        files[path + "index.html"] = html
+    urlset = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for name in files:
+        ET.SubElement(ET.SubElement(urlset, "url"), "loc").text = BASE + name.removesuffix("index.html")
+    files["sitemap.xml"] = ET.tostring(urlset, encoding="unicode", xml_declaration=True) + "\n"
+    files["robots.txt"] = f"User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\nSitemap: {REGISTRY}sitemap.xml\n"
+    files["llms.txt"] = llms()
+    files["404.html"] = page("404.html", "Page not found · RattleStack", "This page does not exist.", f"""    <div class="hero"><div class="wrap">
+      <h1>That page is not here.</h1>
+      <p class="answer">Try the <a href="{BASE}">home page</a>, the <a href="{REGISTRY}">package directory</a> or the <a href="{BASE}guides/">guides</a>.</p>
+    </div></div>""").replace('href="./', f'href="{BASE}').replace('src="./', f'src="{BASE}')
+    files["styles.css"] = (ROOT / "src/styles.css").read_text(encoding="utf-8")
+    files[".nojekyll"] = ""
+    return files
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="compare with the committed pages and write nothing")
+    args = parser.parse_args(argv)
+    stale = []
+    for name, text in outputs().items():
+        target = ROOT / name
+        if args.check:
+            if not target.is_file() or target.read_text(encoding="utf-8") != text:
+                stale.append(name)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    if stale:
+        print("Out of date: " + ", ".join(stale) + ". Run python3 build.py.", file=sys.stderr)
+        return 1
+    print(f"{len(outputs())} files " + ("match" if args.check else "written"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

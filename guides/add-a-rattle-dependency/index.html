@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I add a dependency to a Rattle project? · RattleStack</title>
+  <meta name="description" content="Add a published Rattle library to a project by exact version and checksum, with one command or with Bazel alone.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/add-a-rattle-dependency/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I add a dependency to a Rattle project? · RattleStack">
+  <meta property="og:description" content="Add a published Rattle library to a project by exact version and checksum, with one command or with Bazel alone.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/add-a-rattle-dependency/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I add a dependency to a Rattle project?</h1>
+        <p class="answer">Install the RattleStack client, then run <code>rattle-stack add ID@VERSION</code> inside the project. It previews the change to your build files and lock, and writes it when you repeat the command with <code>--apply</code>. Nothing is compiled and no package code runs.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+
+<h2>Start a project with a library</h2>
+<p>Use Python 3.11 or newer in a virtual environment. Rattle itself is not needed for these steps.</p>
+<pre><code>python3 -m pip install &quot;rattle-init==0.6.0&quot;
+rattle-stack search packet
+rattle-stack show core-binary
+rattle-stack new packets --with core-binary@0.3.0
+cd packets
+rattle-stack lock --check</code></pre>
+<p><code>search</code> looks through the <a href="https://rattle-stack.github.io/registry/">package directory</a>. <code>show</code> prints the author, source, exact version and the SHA-256 of the release archive. <code>new</code> writes a Bazel project whose <code>MODULE.bazel</code> pins that archive by checksum and whose <code>rattle.lock</code> records the libraries it brings in.</p>
+
+<h2>Add another library later</h2>
+<pre><code>rattle-stack add core-text@0.3.0
+rattle-stack add core-text@0.3.0 --apply
+rattle-stack why bytes</code></pre>
+<p>The first command prints a diff of <code>BUILD.bazel</code> and <code>rattle.lock</code> and example imports for <code>src/lib.rt</code>. The second writes it. <code>why</code> explains which of your selections pulled a library in.</p>
+
+<h2>With Bazel alone</h2>
+<p>In a project that already builds Rattle, put these two lines in <code>.bazelrc</code> and keep your existing Rattle toolchain override.</p>
+<pre><code>common --registry=https://rattle-stack.github.io/registry
+common --registry=https://bcr.bazel.build</code></pre>
+<p>Then add the dependency to the root <code>MODULE.bazel</code> and the target to your library's <code>deps</code>.</p>
+<pre><code>bazel_dep(name = &quot;rattlestack_core&quot;, version = &quot;0.3.0&quot;)
+
+# in BUILD.bazel
+deps = [&quot;@rattlestack_core//binary:stack_binary&quot;]</code></pre>
+<p>Every library's exact lines are listed in <a href="https://rattle-stack.github.io/registry/llms-full.txt">the plain-text directory</a>.</p>
+
+<div class="note"><p><strong>What this checks.</strong> The lock and checksum make sure you build the release you reviewed. They say nothing about proofs. A proof verdict comes from building with the Rattle compiler, as in <a href="../check-rattle-proofs-without-building-the-compiler/">checking proofs without building the compiler</a>.</p></div>
+
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
