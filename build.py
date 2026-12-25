@@ -170,7 +170,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All eleven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All twenty-one libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -270,7 +270,7 @@ rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
         <h2>Projects</h2>
         <ul class="cards">
           <li><a class="card" href="{REGISTRY}"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
-          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Eleven libraries for bytes, frames, text, queues and small numerics, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Twenty-one libraries for bytes, frames, text, encodings, checksums, number theory and dates, built with their proofs on every change.</span></a></li>
           <li><a class="card" href="{TOOLS}"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
           <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
         </ul>
@@ -314,7 +314,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): eleven libraries built with their proofs",
+              f"- [Core]({CORE}): twenty-one libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
