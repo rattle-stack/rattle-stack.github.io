@@ -7,12 +7,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Which cryptography libraries exist for Rattle? · RattleStack</title>
-  <meta name="description" content="Hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.">
+  <meta name="description" content="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.">
   <link rel="canonical" href="https://rattle-stack.github.io/guides/cryptography-in-rattle/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RattleStack">
   <meta property="og:title" content="Which cryptography libraries exist for Rattle? · RattleStack">
-  <meta property="og:description" content="Hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.">
+  <meta property="og:description" content="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.">
   <meta property="og:url" content="https://rattle-stack.github.io/guides/cryptography-in-rattle/">
   <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
   <meta name="twitter:card" content="summary">
@@ -36,22 +36,23 @@
       <div class="wrap">
         <p class="kicker"><a href="../">Guides</a></p>
         <h1>Which cryptography libraries exist for Rattle?</h1>
-        <p class="answer">RattleStack Core has ten: SHA-256, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, Poly1305, ChaCha20-Poly1305 and X25519. Each is proved to return what its standard defines. None has been audited, so do not protect real secrets with them.</p>
+        <p class="answer">RattleStack Core has thirteen: SHA-256, SHA-512, SHA-3, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, Poly1305, ChaCha20-Poly1305, X25519 and Ed25519. Each is proved to return what its standard defines. None has been audited, so do not protect real secrets with them.</p>
       </div>
     </div>
     <div class="wrap prose">
 <h2>Pick one</h2>
 <ul>
-  <li><strong>Encrypt a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.5.0/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It checks the tag before it decrypts and leaves a refused message unchanged.</li>
-  <li><strong>Agree on a secret:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.5.0/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key.</li>
-  <li><strong>Derive keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.5.0/hkdf">hkdf</a>, from RFC 5869.</li>
-  <li><strong>Hash:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.5.0/sha256">sha256</a>, from FIPS 180-4, or <a href="https://github.com/rattle-stack/core/tree/v0.5.0/blake2s">blake2s</a>, from RFC 7693.</li>
-  <li><strong>Authenticate without encrypting:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.5.0/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="https://github.com/rattle-stack/core/tree/v0.5.0/tagcmp">tagcmp</a>.</li>
-  <li><strong>Protect a hash table from chosen keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.5.0/siphash">siphash</a>.</li>
+  <li><strong>Encrypt a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It checks the tag before it decrypts and leaves a refused message unchanged.</li>
+  <li><strong>Agree on a secret:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="https://github.com/rattle-stack/core/tree/v0.6.0/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
+  <li><strong>Sign a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
+  <li><strong>Derive keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/hkdf">hkdf</a>, from RFC 5869.</li>
+  <li><strong>Hash:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/sha256">sha256</a> or <a href="https://github.com/rattle-stack/core/tree/v0.6.0/sha512">sha512</a>, from FIPS 180-4, <a href="https://github.com/rattle-stack/core/tree/v0.6.0/sha3">sha3</a>, from FIPS 202, or <a href="https://github.com/rattle-stack/core/tree/v0.6.0/blake2s">blake2s</a>, from RFC 7693.</li>
+  <li><strong>Authenticate without encrypting:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="https://github.com/rattle-stack/core/tree/v0.6.0/tagcmp">tagcmp</a>.</li>
+  <li><strong>Protect a hash table from chosen keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.6.0/siphash">siphash</a>.</li>
 </ul>
 
 <h2>Try it</h2>
-<pre><code>python3 -m pip install &quot;rattle-init==0.7.0&quot;
+<pre><code>python3 -m pip install &quot;rattle-init==0.8.0&quot;
 rattle-stack setup sealed --with aead --with x25519
 cd sealed
 rattle-stack lock --check
@@ -63,7 +64,7 @@ rattle-stack check --dry-run</code></pre>
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="https://github.com/rattle-stack/core/tree/v0.5.0/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It is a test of one build, not a proof.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="https://github.com/rattle-stack/core/tree/v0.6.0/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It is a test of one build, not a proof.</li>
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>

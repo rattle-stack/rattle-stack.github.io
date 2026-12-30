@@ -14,8 +14,8 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.7.0"
-CORE_VERSION = "0.5.0"
+CLIENT = "0.8.0"
+CORE_VERSION = "0.6.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -170,7 +170,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All thirty-one libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All thirty-four libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -243,16 +243,17 @@ for a published library with contracts and proofs. Show me the dependency change
     dict(
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
-        summary="Hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has ten: SHA-256, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, Poly1305, "
-                "ChaCha20-Poly1305 and X25519. Each is proved to return what its standard defines. None has been audited, "
+        summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
+        answer=("RattleStack Core has thirteen: SHA-256, SHA-512, SHA-3, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519 and Ed25519. Each is proved to return what its standard defines. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
   <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It checks the tag before it decrypts and leaves a refused message unchanged.</li>
-  <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key.</li>
+  <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="{CORE}/tree/v{CORE_VERSION}/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
+  <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
-  <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a>, from FIPS 180-4, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
+  <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
   <li><strong>Authenticate without encrypting:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="{CORE}/tree/v{CORE_VERSION}/tagcmp">tagcmp</a>.</li>
   <li><strong>Protect a hash table from chosen keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/siphash">siphash</a>.</li>
 </ul>
@@ -305,7 +306,7 @@ rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
         <h2>Projects</h2>
         <ul class="cards">
           <li><a class="card" href="{REGISTRY}"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
-          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Thirty-one libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Thirty-four libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
           <li><a class="card" href="{TOOLS}"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
           <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
         </ul>
@@ -349,7 +350,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): thirty-one libraries built with their proofs",
+              f"- [Core]({CORE}): thirty-four libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)

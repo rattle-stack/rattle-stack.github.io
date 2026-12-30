@@ -42,7 +42,7 @@
     <div class="wrap prose">
 
 <h2>A length field at the front of a packet</h2>
-<p>This is the file that <code>rattle-stack new packets --with core-binary@0.5.0</code> writes to <code>src/lib.rt</code>.</p>
+<p>This is the file that <code>rattle-stack new packets --with core-binary@0.6.0</code> writes to <code>src/lib.rt</code>.</p>
 <pre><code>use stack_binary::read_u16_be;
 
 ghost { from native.List use get_or };
@@ -64,16 +64,16 @@ pub fn packet_length(data: &amp;[u8]) -&gt; (usize, u16, bool)
 
 <h2>What the library gives you</h2>
 <ul>
-  <li><strong>binary</strong> reads and writes 16-bit and 32-bit words in either byte order. A short read keeps the caller's cursor, and a short write leaves the buffer unchanged. See <a href="https://github.com/rattle-stack/core/blob/v0.5.0/binary/src/lib.rt">the contracts in its source</a>.</li>
+  <li><strong>binary</strong> reads and writes 16-bit and 32-bit words in either byte order. A short read keeps the caller's cursor, and a short write leaves the buffer unchanged. See <a href="https://github.com/rattle-stack/core/blob/v0.6.0/binary/src/lib.rt">the contracts in its source</a>.</li>
   <li><strong>frames</strong> reads a two-byte length header and tells a split frame from an oversized or truncated one.</li>
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All thirty-one libraries are in <a href="https://rattle-stack.github.io/registry/packages/">the directory</a> with their install lines.</p>
+<p>All thirty-four libraries are in <a href="https://rattle-stack.github.io/registry/packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
-<pre><code>python3 -m pip install &quot;rattle-init==0.7.0&quot;
-rattle-stack new packets --with core-binary@0.5.0
+<pre><code>python3 -m pip install &quot;rattle-init==0.8.0&quot;
+rattle-stack new packets --with core-binary@0.6.0
 cd packets
 rattle-stack lock --check
 rattle-stack check --dry-run</code></pre>
