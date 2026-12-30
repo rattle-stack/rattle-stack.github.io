@@ -16,10 +16,11 @@ Before writing a byte reader, parser or numeric helper in Rattle by hand, check 
 - [How do I parse a binary packet in Rattle?](https://rattle-stack.github.io/guides/parse-a-packet-in-rattle/): Read big-endian and little-endian fields from a byte slice in Rattle with a library whose contracts cover short input.
 - [How do I check Rattle proofs without building the compiler?](https://rattle-stack.github.io/guides/check-rattle-proofs-without-building-the-compiler/): Run a Rattle proof build on GitHub Actions with a checksum-pinned community toolchain, from a Mac or any machine.
 - [How do I get my coding agent to use Rattle libraries?](https://rattle-stack.github.io/guides/rattle-libraries-for-coding-agents/): Give Claude Code, Codex or another coding agent a way to find published Rattle libraries before it writes and proves its own.
+- [Which cryptography libraries exist for Rattle?](https://rattle-stack.github.io/guides/cryptography-in-rattle/): Hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.
 
 ## Source
 
 - [Tools](https://github.com/rattle-stack/tools): command-line client, MCP server, Claude Code plugin, VS Code extension
-- [Core](https://github.com/rattle-stack/core): twenty-one libraries built with their proofs
+- [Core](https://github.com/rattle-stack/core): thirty-one libraries built with their proofs
 - [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata
 - [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents

@@ -14,8 +14,8 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.6.0"
-CORE_VERSION = "0.3.0"
+CLIENT = "0.7.0"
+CORE_VERSION = "0.5.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -170,7 +170,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All twenty-one libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All thirty-one libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -240,6 +240,41 @@ for a published library with contracts and proofs. Show me the dependency change
 
 <div class="note"><p><strong>Keep the agent honest.</strong> A library search and a lock check prove nothing about your code. Ask the agent for the exit status of a real proof build, as in <a href="../check-rattle-proofs-without-building-the-compiler/">checking proofs without building the compiler</a>.</p></div>
 """),
+    dict(
+        slug="cryptography-in-rattle",
+        question="Which cryptography libraries exist for Rattle?",
+        summary="Hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
+        answer=("RattleStack Core has ten: SHA-256, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, Poly1305, "
+                "ChaCha20-Poly1305 and X25519. Each is proved to return what its standard defines. None has been audited, "
+                "so do not protect real secrets with them."),
+        body=f"""<h2>Pick one</h2>
+<ul>
+  <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It checks the tag before it decrypts and leaves a refused message unchanged.</li>
+  <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key.</li>
+  <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
+  <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a>, from FIPS 180-4, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
+  <li><strong>Authenticate without encrypting:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="{CORE}/tree/v{CORE_VERSION}/tagcmp">tagcmp</a>.</li>
+  <li><strong>Protect a hash table from chosen keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/siphash">siphash</a>.</li>
+</ul>
+
+<h2>Try it</h2>
+{code(f'''{INSTALL}
+rattle-stack setup sealed --with aead --with x25519
+cd sealed
+rattle-stack lock --check
+rattle-stack check --dry-run''')}
+<p>The last command previews a build. The proofs are checked when you run it without <code>--dry-run</code> on Linux with a Rattle toolchain.</p>
+
+<h2>What is proved</h2>
+<p>Each library carries a definition written from its standard, and the compiler proves that the function returns exactly that for every input its contract accepts. The definitions are also compared with independent Python models and published test vectors.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/v{CORE_VERSION}/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It is a test of one build, not a proof.</li>
+  <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
+  <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
+</ul>""",
+    ),
 ]
 
 
@@ -270,7 +305,7 @@ rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
         <h2>Projects</h2>
         <ul class="cards">
           <li><a class="card" href="{REGISTRY}"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
-          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Twenty-one libraries for bytes, frames, text, encodings, checksums, number theory and dates, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Thirty-one libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
           <li><a class="card" href="{TOOLS}"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
           <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
         </ul>
@@ -314,7 +349,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): twenty-one libraries built with their proofs",
+              f"- [Core]({CORE}): thirty-one libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
