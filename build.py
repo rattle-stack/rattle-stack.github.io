@@ -16,6 +16,8 @@ TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.9.0"
 CORE_VERSION = "0.8.0"
+# The Core version whose examples the current client carries. Other versions give a blank project.
+STARTER_CORE = "0.7.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -110,14 +112,14 @@ GUIDES = [
 {code(f'''{INSTALL}
 rattle-stack search packet
 rattle-stack show core-binary
-rattle-stack new packets --with core-binary@{CORE_VERSION}
+rattle-stack new packets --with core-binary@{STARTER_CORE}
 cd packets
 rattle-stack lock --check''')}
 <p><code>search</code> looks through the <a href="{REGISTRY}">package directory</a>. <code>show</code> prints the author, source, exact version and the SHA-256 of the release archive. <code>new</code> writes a Bazel project whose <code>MODULE.bazel</code> pins that archive by checksum and whose <code>rattle.lock</code> records the libraries it brings in.</p>
 
 <h2>Add another library later</h2>
-{code(f'''rattle-stack add core-text@{CORE_VERSION}
-rattle-stack add core-text@{CORE_VERSION} --apply
+{code(f'''rattle-stack add core-text@{STARTER_CORE}
+rattle-stack add core-text@{STARTER_CORE} --apply
 rattle-stack why bytes''')}
 <p>The first command prints a diff of <code>BUILD.bazel</code> and <code>rattle.lock</code> and example imports for <code>src/lib.rt</code>. The second writes it. <code>why</code> explains which of your selections pulled a library in.</p>
 
@@ -143,7 +145,7 @@ deps = ["@rattlestack_core//binary:stack_binary"]''')}
                 "You call it and state what your own function promises."),
         body=f"""
 <h2>A length field at the front of a packet</h2>
-<p>This is the file that <code>rattle-stack new packets --with core-binary@{CORE_VERSION}</code> writes to <code>src/lib.rt</code>.</p>
+<p>This is the file that <code>rattle-stack new packets --with core-binary@{STARTER_CORE}</code> writes to <code>src/lib.rt</code>.</p>
 {code('''use stack_binary::read_u16_be;
 
 ghost { from native.List use get_or };
@@ -174,7 +176,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
-rattle-stack new packets --with core-binary@{CORE_VERSION}
+rattle-stack new packets --with core-binary@{STARTER_CORE}
 cd packets
 rattle-stack lock --check
 rattle-stack check --dry-run''')}
@@ -222,7 +224,7 @@ rattle-stack check --dry-run''')}
 <h2>In a new project</h2>
 <p>Projects made by <code>rattle-stack new</code> and <code>rattle-stack setup</code> include an <code>AGENTS.md</code>, and a one-line <code>CLAUDE.md</code> that imports it. The file tells the agent to run <code>rattle-stack search</code> before writing a parser, to show you the preview before adding a dependency, and which commands count as evidence that a proof passed.</p>
 {code(f'''{INSTALL}
-rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
+rattle-stack new packets --with core-binary@{STARTER_CORE}''')}
 
 <h2>In Claude Code</h2>
 {code("/plugin install rattlestack --marketplace rattle-stack/tools")}
@@ -407,7 +409,7 @@ def home() -> str:
         <p>Python 3.11 or newer. No compiler is installed and no package code runs.</p>
         {code(f'''{INSTALL}
 rattle-stack search packet
-rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
+rattle-stack new packets --with core-binary@{STARTER_CORE}''')}
         <h2>Guides</h2>
         <ul class="cards">{cards}</ul>
         <h2>Projects</h2>
