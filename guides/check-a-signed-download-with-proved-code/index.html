@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Can I check a signed download with proved code? · RattleStack</title>
+  <meta name="description" content="A command that checks minisign signatures, such as those on Zig releases, with a proof about the whole program.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-a-signed-download-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="Can I check a signed download with proved code? · RattleStack">
+  <meta property="og:description" content="A command that checks minisign signatures, such as those on Zig releases, with a proof about the whole program.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-a-signed-download-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>Can I check a signed download with proved code?</h1>
+        <p class="answer">Yes, on x86-64 Linux. RattleStack's minisign_verify exits with 0 only if the signature is right for the bytes that it read. That is proved for the whole program, from its arguments to its exit code. It has not been audited.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.7.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.7.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x minisign_verify-x86_64-linux</code></pre>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.7.0/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Check a Zig release</h2>
+<pre><code>curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz
+curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
+./minisign_verify-x86_64-linux \
+  RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U \
+  &quot;$(cat zig-0.17.1.tar.xz.minisig)&quot; &lt; zig-0.17.1.tar.xz</code></pre>
+<p>It prints the comment that Zig signed and exits with 0. Change one byte of the file and it prints nothing and exits with 1. The key is the one on <a href="https://ziglang.org/download/">Zig's download page</a>.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> all of the input was read without an error, the key ids match, and both signatures are right: the one for the file's hash and the one for the trusted comment.</li>
+  <li><strong>No early output:</strong> nothing is printed before everything has passed.</li>
+  <li><strong>Exit codes 1 and 2:</strong> each has its own promise, so a failed read is never reported as a bad signature.</li>
+</ul>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.7.0/examples/minisign">contract is on <code>main</code></a>. Core's public checks also run the command on that Zig release and compare its answers with the <code>minisign</code> program.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That signatures are hard to forge is an assumption.</li>
+  <li><strong>Whose key it is.</strong> Get the key from a place you trust.</li>
+  <li><strong>The system underneath.</strong> The proof takes Rattle's description of Linux as given.</li>
+</ul>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

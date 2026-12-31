@@ -46,14 +46,14 @@
 <pre><code>python3 -m pip install &quot;rattle-init==0.8.0&quot;
 rattle-stack search packet
 rattle-stack show core-binary
-rattle-stack new packets --with core-binary@0.6.0
+rattle-stack new packets --with core-binary@0.7.0
 cd packets
 rattle-stack lock --check</code></pre>
 <p><code>search</code> looks through the <a href="https://rattle-stack.github.io/registry/">package directory</a>. <code>show</code> prints the author, source, exact version and the SHA-256 of the release archive. <code>new</code> writes a Bazel project whose <code>MODULE.bazel</code> pins that archive by checksum and whose <code>rattle.lock</code> records the libraries it brings in.</p>
 
 <h2>Add another library later</h2>
-<pre><code>rattle-stack add core-text@0.6.0
-rattle-stack add core-text@0.6.0 --apply
+<pre><code>rattle-stack add core-text@0.7.0
+rattle-stack add core-text@0.7.0 --apply
 rattle-stack why bytes</code></pre>
 <p>The first command prints a diff of <code>BUILD.bazel</code> and <code>rattle.lock</code> and example imports for <code>src/lib.rt</code>. The second writes it. <code>why</code> explains which of your selections pulled a library in.</p>
 
@@ -62,7 +62,7 @@ rattle-stack why bytes</code></pre>
 <pre><code>common --registry=https://rattle-stack.github.io/registry
 common --registry=https://bcr.bazel.build</code></pre>
 <p>Then add the dependency to the root <code>MODULE.bazel</code> and the target to your library's <code>deps</code>.</p>
-<pre><code>bazel_dep(name = &quot;rattlestack_core&quot;, version = &quot;0.6.0&quot;)
+<pre><code>bazel_dep(name = &quot;rattlestack_core&quot;, version = &quot;0.7.0&quot;)
 
 # in BUILD.bazel
 deps = [&quot;@rattlestack_core//binary:stack_binary&quot;]</code></pre>

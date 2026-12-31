@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.8.0"
-CORE_VERSION = "0.6.0"
+CORE_VERSION = "0.7.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -170,7 +170,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All thirty-four libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All thirty-six libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -244,16 +244,17 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has thirteen: SHA-256, SHA-512, SHA-3, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, X25519 and Ed25519. Each is proved to return what its standard defines. None has been audited, "
+        answer=("RattleStack Core has fifteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519 and minisign signature files. Each is proved to return what its standard defines. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
-  <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It checks the tag before it decrypts and leaves a refused message unchanged.</li>
+  <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It accepts exactly the right tag and leaves a refused message unchanged.</li>
   <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="{CORE}/tree/v{CORE_VERSION}/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
-  <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
+  <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2b">blake2b</a> and <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
+  <li><strong>Check a signed download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. <a href="../check-a-signed-download-with-proved-code/">A guide</a> shows the finished command.</li>
   <li><strong>Authenticate without encrypting:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="{CORE}/tree/v{CORE_VERSION}/tagcmp">tagcmp</a>.</li>
   <li><strong>Protect a hash table from chosen keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/siphash">siphash</a>.</li>
 </ul>
@@ -275,6 +276,69 @@ rattle-stack check --dry-run''')}
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
+    ),
+    dict(
+        slug="check-a-signed-download-with-proved-code",
+        question="Can I check a signed download with proved code?",
+        summary="A command that checks minisign signatures, such as those on Zig releases, with a proof about the whole program.",
+        answer=("Yes, on x86-64 Linux. RattleStack's minisign_verify exits with 0 only if the signature is right for the bytes that it "
+                "read. That is proved for the whole program, from its arguments to its exit code. It has not been audited."),
+        body=f"""<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.7.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.7.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x minisign_verify-x86_64-linux""")}
+<p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Check a Zig release</h2>
+{code("""curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz
+curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
+./minisign_verify-x86_64-linux \\
+  RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U \\
+  "$(cat zig-0.17.1.tar.xz.minisig)" < zig-0.17.1.tar.xz""")}
+<p>It prints the comment that Zig signed and exits with 0. Change one byte of the file and it prints nothing and exits with 1. The key is the one on <a href="https://ziglang.org/download/">Zig's download page</a>.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> all of the input was read without an error, the key ids match, and both signatures are right: the one for the file's hash and the one for the trusted comment.</li>
+  <li><strong>No early output:</strong> nothing is printed before everything has passed.</li>
+  <li><strong>Exit codes 1 and 2:</strong> each has its own promise, so a failed read is never reported as a bad signature.</li>
+</ul>
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign">contract is on <code>main</code></a>. Core's public checks also run the command on that Zig release and compare its answers with the <code>minisign</code> program.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That signatures are hard to forge is an assumption.</li>
+  <li><strong>Whose key it is.</strong> Get the key from a place you trust.</li>
+  <li><strong>The system underneath.</strong> The proof takes Rattle's description of Linux as given.</li>
+</ul>""",
+    ),
+    dict(
+        slug="can-a-proved-program-still-be-wrong",
+        question="Can a proved program still be wrong?",
+        summary="Yes, if its contract says too little. We gave 171 wrong programs our own contracts, and 13 were accepted.",
+        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We gave 171 wrong programs the "
+                "contracts of our own libraries. The prover refused 158 and accepted 13. None of the 13 is a bug in the released code."),
+        body=f"""<h2>An example</h2>
+<p>A function that reads messages from a stream returns a status, and callers compare it with public constants such as <code>NEED_MORE</code> and <code>TRUNCATED</code>. The contract said what the numbers 0 to 5 mean. It did not say which constant has which number. With those two constants swapped, every proof still passed, and a caller would wait forever on a stream that was cut off.</p>
+<p>One more clause fixed it. The swapped version is refused now.</p>
+
+<h2>What the 13 were</h2>
+<ul>
+  <li><strong>Constants without a value in the contract:</strong> 3, all fixed.</li>
+  <li><strong>No promise for inputs of 2^61 bytes or more:</strong> 4, all fixed. The contracts now cover every input.</li>
+  <li><strong>Things a contract about results cannot see:</strong> 6, such as how long a comparison takes. These stay open, and the documentation says so.</li>
+</ul>
+
+<h2>Try it on your own code</h2>
+<ol>
+  <li>Read the contract without looking at the code.</li>
+  <li>Think of a wrong program that would still satisfy it. Empty input, failure cases and the values of constants are good places to start.</li>
+  <li>Put that program under the same contract and run the prover.</li>
+  <li>If it passes, add a clause. Then check that the wrong program is refused and the real one still passes.</li>
+</ol>
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt and every wrong program. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
     ),
 ]
 
@@ -306,7 +370,7 @@ rattle-stack new packets --with core-binary@{CORE_VERSION}''')}
         <h2>Projects</h2>
         <ul class="cards">
           <li><a class="card" href="{REGISTRY}"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
-          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Thirty-four libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Thirty-six libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
           <li><a class="card" href="{TOOLS}"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
           <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
         </ul>
@@ -350,7 +414,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): thirty-four libraries built with their proofs",
+              f"- [Core]({CORE}): thirty-six libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
