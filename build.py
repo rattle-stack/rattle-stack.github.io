@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.9.0"
-CORE_VERSION = "0.7.0"
+CORE_VERSION = "0.8.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -244,8 +244,8 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has fifteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519 and minisign signature files. Each is proved to return what its standard defines. None has been audited, "
+        answer=("RattleStack Core has sixteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, minisign signature files and the X25519 part of the age file format. Each is proved to return what its standard defines. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
@@ -255,6 +255,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
   <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2b">blake2b</a> and <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
   <li><strong>Check a signed download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. <a href="../check-a-signed-download-with-proved-code/">A guide</a> shows the finished command.</li>
+  <li><strong>Open an age file:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/age">age</a>. <a href="../decrypt-an-age-file-with-proved-code/">A guide</a> shows the finished command.</li>
   <li><strong>Authenticate without encrypting:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="{CORE}/tree/v{CORE_VERSION}/tagcmp">tagcmp</a>.</li>
   <li><strong>Protect a hash table from chosen keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/siphash">siphash</a>.</li>
 </ul>
@@ -272,7 +273,7 @@ rattle-stack check --dry-run''')}
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/v{CORE_VERSION}/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It is a test of one build, not a proof.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/v{CORE_VERSION}/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It does not cover age or minisig. It is a test of one build, not a proof.</li>
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
@@ -312,6 +313,48 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
   <li><strong>Security.</strong> That signatures are hard to forge is an assumption.</li>
   <li><strong>Whose key it is.</strong> Get the key from a place you trust.</li>
   <li><strong>The system underneath.</strong> The proof takes Rattle's description of Linux as given.</li>
+</ul>""",
+    ),
+    dict(
+        slug="decrypt-an-age-file-with-proved-code",
+        question="Can I decrypt an age file with proved code?",
+        summary="A command that decrypts age files, and is proved to write nothing until the whole file has passed.",
+        answer=("Yes, on x86-64 Linux, for files encrypted to an age1... recipient. RattleStack's age_decrypt writes nothing until "
+                "every byte of the file has passed. That is proved for the whole program. It has not been audited, so do not "
+                "protect real secrets with it."),
+        body=f"""<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x age_decrypt-x86_64-linux""")}
+<p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Try it</h2>
+<p>This makes a key and an encrypted file with <a href="https://age-encryption.org">age</a>, then decrypts it.</p>
+{code("""age-keygen -o key.txt
+echo hello | age -r "$(age-keygen -y key.txt)" > hello.age
+./age_decrypt-x86_64-linux 3< key.txt < hello.age""")}
+<p>The key file comes in on descriptor 3. It is not an argument, since other users of a machine can often see those.</p>
+
+<h2>What happens to a damaged file</h2>
+<p>We encrypted 300,000 bytes and removed the last byte of the result. Both programs exit with 1. By then age 1.1.1 had written 262,144 bytes of the text, and age_decrypt none. The age program writes each piece once that piece is right. This one waits for the end.</p>
+<p>The price is memory: 506 MB for a file of 100 MB.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> the key file and the whole encrypted file were read, every check passed, and all of the text was written.</li>
+  <li><strong>At every moment,</strong> also if the program is stopped halfway: nothing has been written, or the whole file has passed.</li>
+  <li><strong>No panics.</strong></li>
+</ul>
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/examples/age">contract is on <code>main</code></a>. Core's public checks also run the command on 66 files of the age test suite and compare its answers with the <code>age</code> program.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That the encryption is hard to break is an assumption.</li>
+  <li><strong>Who made the file.</strong> Anyone with your public recipient can encrypt to it.</li>
+  <li><strong>Timing and memory.</strong> The program does not erase the key or the text from memory.</li>
+  <li><strong>That every right file is accepted.</strong> That is tested. Passphrases and armored files are refused.</li>
 </ul>""",
     ),
     dict(

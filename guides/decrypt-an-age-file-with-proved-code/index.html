@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Can I decrypt an age file with proved code? · RattleStack</title>
+  <meta name="description" content="A command that decrypts age files, and is proved to write nothing until the whole file has passed.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/decrypt-an-age-file-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="Can I decrypt an age file with proved code? · RattleStack">
+  <meta property="og:description" content="A command that decrypts age files, and is proved to write nothing until the whole file has passed.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/decrypt-an-age-file-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>Can I decrypt an age file with proved code?</h1>
+        <p class="answer">Yes, on x86-64 Linux, for files encrypted to an age1... recipient. RattleStack's age_decrypt writes nothing until every byte of the file has passed. That is proved for the whole program. It has not been audited, so do not protect real secrets with it.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x age_decrypt-x86_64-linux</code></pre>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.8.0/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Try it</h2>
+<p>This makes a key and an encrypted file with <a href="https://age-encryption.org">age</a>, then decrypts it.</p>
+<pre><code>age-keygen -o key.txt
+echo hello | age -r &quot;$(age-keygen -y key.txt)&quot; &gt; hello.age
+./age_decrypt-x86_64-linux 3&lt; key.txt &lt; hello.age</code></pre>
+<p>The key file comes in on descriptor 3. It is not an argument, since other users of a machine can often see those.</p>
+
+<h2>What happens to a damaged file</h2>
+<p>We encrypted 300,000 bytes and removed the last byte of the result. Both programs exit with 1. By then age 1.1.1 had written 262,144 bytes of the text, and age_decrypt none. The age program writes each piece once that piece is right. This one waits for the end.</p>
+<p>The price is memory: 506 MB for a file of 100 MB.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> the key file and the whole encrypted file were read, every check passed, and all of the text was written.</li>
+  <li><strong>At every moment,</strong> also if the program is stopped halfway: nothing has been written, or the whole file has passed.</li>
+  <li><strong>No panics.</strong></li>
+</ul>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.8.0/examples/age">contract is on <code>main</code></a>. Core's public checks also run the command on 66 files of the age test suite and compare its answers with the <code>age</code> program.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That the encryption is hard to break is an assumption.</li>
+  <li><strong>Who made the file.</strong> Anyone with your public recipient can encrypt to it.</li>
+  <li><strong>Timing and memory.</strong> The program does not erase the key or the text from memory.</li>
+  <li><strong>That every right file is accepted.</strong> That is tested. Passphrases and armored files are refused.</li>
+</ul>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
