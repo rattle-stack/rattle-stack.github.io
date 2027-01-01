@@ -46,7 +46,7 @@
 curl -fLO https://github.com/rattle-stack/core/releases/download/v0.18.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_sign-x86_64-linux</code></pre>
-<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.19.0/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.20.0/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
 
 <h2>Try it</h2>
 <p>This makes a key with <a href="https://jedisct1.github.io/minisign/">minisign</a> 0.11, signs a file with the proved program, and checks it with minisign.</p>
@@ -69,7 +69,7 @@ unset p</code></pre>
   <li><strong>The signature verifies</strong> with the public key that belongs to the secret key, by the same definition that minisign_verify is proved against. This assumes nothing about the curve, because the program checks before it writes.</li>
   <li><strong>At every moment,</strong> also if the program is stopped halfway: it has only read, or it is writing that file, or a message on standard error.</li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.19.0/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.20.0/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
 
 <h2>What is not proved</h2>
 <ul>
