@@ -14,10 +14,10 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.14.0"
+CLIENT = "0.15.0"
 CORE_VERSION = "0.18.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
-STARTER_CORE = "0.16.0"
+STARTER_CORE = "0.18.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
