@@ -261,6 +261,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Turn a password into a key or a stored hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/argon2">argon2</a>, Argon2id from RFC 9106, or <a href="{CORE}/tree/v{CORE_VERSION}/scrypt">scrypt</a>, from RFC 7914, with PBKDF2-HMAC-SHA-256.</li>
   <li><strong>Store and check a login password:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/phc">phc</a>, the <code>$argon2id$</code> strings that the Argon2 reference program writes. It refuses a string that costs more than your limits.</li>
   <li><strong>Check a JSON Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/jwt">jwt</a>, for HS256, Ed25519 and ES256. It checks the signature, the header, the dates, the issuer and the audience. <a href="{CORE}/tree/v{CORE_VERSION}/jws">jws</a> makes tokens and checks signatures alone, and <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the public key in a login server's key set. <a href="../check-a-json-web-token-with-proved-code/">A guide</a> has a small program.</li>
+  <li><strong>Check a webhook:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/webhook">webhook</a>, for the signatures of GitHub, Stripe and Standard Webhooks with a shared secret. It does not stop replays. <a href="../check-a-webhook-signature-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a>, from RFC 9180. You bring fresh random bytes for every message.</li>
@@ -498,6 +499,150 @@ refused""")}
   <li><strong>The clock.</strong> The library believes the time that you give it.</li>
 </ul>
 <p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v{CORE_VERSION}/jwt">page</a> has every rule and every reason for a refusal.</p>""",
+    ),
+    dict(
+        slug="check-a-webhook-signature-with-proved-code",
+        question="How do I check a webhook signature (GitHub, Stripe, Standard Webhooks) with proved code?",
+        summary="A small Rattle program that checks a GitHub webhook, the calls for Stripe and Standard Webhooks, and what your server still has to do.",
+        answer=("Call <code>verify_github</code>, <code>verify_stripe</code> or <code>verify_standard</code> from RattleStack Core's webhook library "
+                "with the raw bytes of the body. Each is proved to accept a webhook exactly if its signature, and its time where one is signed, "
+                "are right by a written definition. It does not stop replays. It has not been audited, so do not protect real secrets with it."),
+        body=f"""<h2>Use the raw body</h2>
+<p>A webhook is an HTTP request that another service sends to your server. The sender signs it with a secret that you both know, and puts the signature in a header. All three schemes here use HMAC with SHA-256.</p>
+<p><strong>Pass the bytes of the body as they came, before anything parses them.</strong> If a framework reads the JSON and writes it again, one changed space is enough, and the right signature no longer fits.</p>
+
+<h2>A small program</h2>
+<p>It checks a webhook from GitHub. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.17.0. This is <code>src/main.rt</code>:</p>
+{code("""//! webhook_check SECRET HEADER BODY
+//!
+//! HEADER is the value of X-Hub-Signature-256. BODY is the path of a file with the raw body.
+
+use stack_webhook::verify_github;
+
+ghost { from Rattle.stack_hex.specs.Defs use encode as hex };
+ghost { from Rattle.stack_hmac.specs.Defs use hmac };
+ghost { from Rattle.stack_webhook.specs.Defs use GithubRight };
+ghost { from text.TextBytes use bytes };
+
+/// Whether the header is GitHub's signature of this body, made with this secret.
+#[total]
+fn signed(secret: &[u8], header: &[u8], body: &[u8]) -> bool
+    ensures yes { result ≡ true → header.now ≡ bytes "sha256=" ++ hex (hmac secret.now body.now) }
+    ensures no { result ≡ false → GithubRight secret.now header.now body.now → ⊥ }
+{
+    verify_github(secret, header, body).is_ok()
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next_bytes() else { return 2; };
+    let Some(secret) = arguments.next_bytes() else { return 2; };
+    let Some(header) = arguments.next_bytes() else { return 2; };
+    let Some(path) = arguments.next_bytes() else { return 2; };
+    let Ok(path) = std::str::from_utf8(path) else { return 2; };
+    let Ok(body) = std::fs::read(path) else { return 2; };
+    if signed(secret, header, &body) {
+        println!("accepted");
+        0
+    } else {
+        println!("refused");
+        1
+    }
+}""")}
+<p>The <code>yes</code> clause says what acceptance means: the header is <code>sha256=</code> and the HMAC of this body with this secret, in hexadecimal. The <code>no</code> clause says that a right webhook is never refused. <code>GithubRight</code> is the same condition, with a secret that is not empty. <code>main</code> has no contract. We changed the check to look only at the length and first letter of the header, and the prover refused the program.</p>
+<p>This is <code>BUILD.bazel</code>. The contract names <code>hex</code> and <code>hmac</code>, so they are listed too:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "webhook_check",
+    deps = [
+        "@rattle//library/std",
+        "@rattlestack_core//hex:stack_hex",
+        "@rattlestack_core//hmac:stack_hmac",
+        "@rattlestack_core//webhook:stack_webhook",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+
+<h2>Try it</h2>
+<p>The secret, the body and the signature are the example in GitHub's <a href="https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries">Validating webhook deliveries</a>, by GitHub, Inc. and contributors, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The second body is ours, with the last character changed.</p>
+{code("""HEADER=sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17
+printf 'Hello, World!' > body
+./webhook_check "It's a Secret to Everybody" "$HEADER" body
+echo $?
+printf 'Hello, World?' > changed
+./webhook_check "It's a Secret to Everybody" "$HEADER" changed
+echo $?""")}
+<p>It prints:</p>
+{code("""accepted
+0
+refused
+1""")}
+<p>The program exits with 0 for a right webhook, 1 for a refused one, and 2 if an argument is missing or the file cannot be read. The secret is an argument only to keep the example short. A server should read it from where it keeps its secrets.</p>
+
+<h2>Stripe and Standard Webhooks</h2>
+<p>These two sign a time as well, so you pass <code>now</code> from a clock that you trust. Both functions are proved to let in only a time that is at most 300 seconds off, in either direction.</p>
+{code("""use stack_webhook::{TOLERANCE, verify_standard, verify_stripe};
+
+/// Stripe. `header` is the value of Stripe-Signature, and `now` is in seconds since 1970.
+#[total]
+pub fn from_stripe(secret: &[u8], header: &[u8], body: &[u8], now: u64) -> Option<u64>
+    ensures recent { (time : ℕ) → result ≡ Some time → (now ≤ time + 300) × (time ≤ now + 300) }
+{
+    verify_stripe(secret, header, body, now, TOLERANCE).ok()
+}
+
+/// Standard Webhooks, with the headers webhook-id, webhook-timestamp and webhook-signature.
+#[total]
+pub fn from_standard(
+    secret: &[u8], id: &[u8], timestamp: &[u8], signatures: &[u8], body: &[u8], now: u64,
+) -> Option<u64>
+    ensures recent { (time : ℕ) → result ≡ Some time → (now ≤ time + 300) × (time ≤ now + 300) }
+{
+    verify_standard(secret, id, timestamp, signatures, body, now, TOLERANCE).ok()
+}""")}
+<p>The Stripe secret is used as it is, with its <code>whsec_</code>. The Standard Webhooks secret is <code>whsec_</code> and Base64, and the library decodes it.</p>
+
+<h2>Which mistakes the contract rules out</h2>
+<ul>
+  <li><strong>Accepting SHA-1, or the wrong header.</strong> GitHub also sends the older <code>X-Hub-Signature</code>, which starts with <code>sha1=</code>. That value is refused.</li>
+  <li><strong>No check of the age.</strong> For Stripe and Standard Webhooks, <code>Ok</code> means that the signed time is within your tolerance.</li>
+  <li><strong>An empty secret.</strong> Anyone could sign with it, so it is refused.</li>
+</ul>
+
+<h2>What stays with your server</h2>
+<ul>
+  <li><strong>Replays.</strong> The library remembers nothing. Keep the ids that you have handled, and do not handle one twice: <code>webhook-id</code> or the <code>id</code> in a Stripe event, for at least twice the tolerance, and <code>X-GitHub-Delivery</code> for GitHub.</li>
+  <li><strong>Old webhooks from GitHub.</strong> GitHub signs no time, so an old webhook stays right forever. <code>X-GitHub-Delivery</code> is not signed either, so somebody who replays a body can change it.</li>
+  <li><strong>Headers that are not signed.</strong> <code>X-GitHub-Event</code> names the event, but the signature covers only the body. Do not trust it more than the connection.</li>
+</ul>
+
+<h2>Strict choices that may surprise you</h2>
+<ul>
+  <li><strong>GitHub:</strong> the hexadecimal digits have to be small letters, as GitHub writes them.</li>
+  <li><strong>Times:</strong> only plain digits. <code>1614265330.5</code> is refused.</li>
+  <li><strong>Stripe:</strong> exactly one field starts with <code>t=</code>. With two, Stripe's own libraries take one of them.</li>
+  <li><strong>Standard Webhooks:</strong> the secret needs its <code>whsec_</code> and its Base64 padding, and stands for 24 to 64 bytes. The id has no dot. The signatures have exactly one space between them. Only <code>v1</code> is checked, so a list with only the public-key version <code>v2a</code> is refused.</li>
+</ul>
+<p>Each function returns the reason for a refusal, for your own log. Tell the sender only that the webhook was refused.</p>
+
+<h2>What is proved</h2>
+<p>Each function accepts a webhook exactly if a <a href="{CORE}/blob/v0.17.0/webhook/specs/Defs.antt">written definition</a> of its scheme holds, for every input. None of them can panic.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That HMAC is hard to forge is an assumption.</li>
+  <li><strong>Timing.</strong> The proofs cover the answer, not how long it takes. A <a href="{CORE}/tree/v0.17.0/timing">test</a> compares the jumps and memory addresses of one build with six secrets.</li>
+  <li><strong>That the definition fits what the services do.</strong> The tests have published signatures of all three schemes.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.17.0/webhook">page</a> has every rule and every contract.</p>""",
     ),
     dict(
         slug="check-a-passkey-login-with-proved-code",
