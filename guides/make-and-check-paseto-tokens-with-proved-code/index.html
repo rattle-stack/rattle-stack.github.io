@@ -154,8 +154,9 @@ refused
   <li><strong>Audience:</strong> <code>aud</code> names your service.</li>
   <li><strong>Issuer:</strong> <code>iss</code> is the server that you trust.</li>
   <li><strong>Replay:</strong> nothing remembers a token, so it can be used again. If that matters, keep the <code>jti</code> of those that you have seen.</li>
+  <li><strong>Names that repeat:</strong> refuse JSON in which an object has the same name twice. PASETO's standard asks for that.</li>
 </ul>
-<p>Core's <a href="https://github.com/rattle-stack/core/tree/v0.17.0/json">json</a> library reads the JSON.</p>
+<p>Core's <a href="https://github.com/rattle-stack/core/tree/v0.18.0/json">json</a> library reads the JSON.</p>
 
 <h2>Encrypted tokens</h2>
 <p>These two functions make and open a <code>v4.local</code> token without a footer. The implicit assertion is the user, so a token that was made for one user is refused for another.</p>
@@ -191,7 +192,7 @@ pub fn open(key: &amp;LocalKey, token: &amp;[u8], user: &amp;[u8], out: &amp;mut
 <p><strong><code>encrypt_local</code> needs 32 fresh random bytes as the nonce for every token.</strong> The library does not make them and cannot notice a repeat. If two messages share a key and a nonce, whoever has both tokens learns the XOR of the messages. On Linux, take the bytes from the system call <a href="https://man7.org/linux/man-pages/man2/getrandom.2.html">getrandom</a>. <a href="../agree-on-a-post-quantum-secret-with-proved-code/">Another guide</a> has a function for it.</p>
 
 <h2>Signed tokens</h2>
-<p>To make a <code>v4.public</code> token, call <code>sign_public(key, message, footer, implicit, work, out)</code> with a <code>SecretKey</code>. It needs no random bytes. <code>public_len</code> and <code>public_work_len</code> give the sizes of the two buffers.</p>
+<p>To make a <code>v4.public</code> token, call <code>sign_public(key, message, footer, implicit, work, out)</code> with a <code>SecretKey</code>. It needs no random bytes. <code>public_len</code> and <code>public_work_len</code> give the sizes of the two buffers. Afterwards <code>work</code> still holds the implicit assertion, so clear it if yours is secret.</p>
 
 <h2>How it differs from a JSON Web Token</h2>
 <ul>
@@ -211,16 +212,16 @@ pub fn open(key: &amp;LocalKey, token: &amp;[u8], user: &amp;[u8], out: &amp;mut
 <p><code>read_footer</code> reads the footer before any check, so that you can pick a key from your own list. Anyone can have written it.</p>
 
 <h2>What is proved</h2>
-<p>For every input, <code>verify_public</code> and <code>decrypt_local</code> give a message only if the token is right by a <a href="https://github.com/rattle-stack/core/blob/v0.17.0/paseto/specs/Defs.antt">written definition</a>, and they accept every right token if the buffers are long enough. <code>sign_public</code> and <code>encrypt_local</code> write exactly the token that the definition says. Decrypting what was encrypted gives the message back. None of them can panic.</p>
+<p>For every input, <code>verify_public</code> and <code>decrypt_local</code> give a message only if the token is right by a <a href="https://github.com/rattle-stack/core/blob/v0.18.0/paseto/specs/Defs.antt">written definition</a>, and they accept every right token if the buffers are long enough. <code>sign_public</code> and <code>encrypt_local</code> write exactly the token that the definition says. Decrypting what was encrypted gives the message back. None of them can panic.</p>
 
 <h2>What is not proved</h2>
 <ul>
   <li><strong>Security.</strong> That Ed25519 and BLAKE2b are hard to forge and that XChaCha20 hides the message are assumptions.</li>
   <li><strong>That every new signature passes.</strong> This needs the mathematics of the curve. So <code>sign_public</code> checks its own signature, and returns <code>None</code> if it fails.</li>
-  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="https://github.com/rattle-stack/core/tree/v0.17.0/timing">test</a> compares the jumps and memory addresses of one build with six secrets. It covers <code>v4.local</code> and not <code>sign_public</code>.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="https://github.com/rattle-stack/core/tree/v0.18.0/timing">test</a> compares the jumps and memory addresses of one build with six secrets. It covers <code>v4.local</code> and not <code>sign_public</code>.</li>
   <li><strong>That the definition fits the standard.</strong> The tests run all official vectors for version 4.</li>
 </ul>
-<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.17.0/paseto">page</a> has every contract and every limit.</p>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.18.0/paseto">page</a> has every contract and every limit.</p>
     </div>
   </main>
   <footer>

@@ -167,15 +167,15 @@ pub fn from_standard(
 <p>Each function returns the reason for a refusal, for your own log. Tell the sender only that the webhook was refused.</p>
 
 <h2>What is proved</h2>
-<p>Each function accepts a webhook exactly if a <a href="https://github.com/rattle-stack/core/blob/v0.17.0/webhook/specs/Defs.antt">written definition</a> of its scheme holds, for every input. None of them can panic.</p>
+<p>Each function accepts a webhook exactly if a <a href="https://github.com/rattle-stack/core/blob/v0.18.0/webhook/specs/Defs.antt">written definition</a> of its scheme holds, for every input. None of them can panic.</p>
 
 <h2>What is not proved</h2>
 <ul>
   <li><strong>Security.</strong> That HMAC is hard to forge is an assumption.</li>
-  <li><strong>Timing.</strong> The proofs cover the answer, not how long it takes. A <a href="https://github.com/rattle-stack/core/tree/v0.17.0/timing">test</a> compares the jumps and memory addresses of one build with six secrets.</li>
+  <li><strong>Timing.</strong> The proofs cover the answer, not how long it takes. A <a href="https://github.com/rattle-stack/core/tree/v0.18.0/timing">test</a> compares the jumps and memory addresses of one build with six secrets.</li>
   <li><strong>That the definition fits what the services do.</strong> The tests have published signatures of all three schemes.</li>
 </ul>
-<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.17.0/webhook">page</a> has every rule and every contract.</p>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.18.0/webhook">page</a> has every rule and every contract.</p>
     </div>
   </main>
   <footer>
