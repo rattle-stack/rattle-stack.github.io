@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I check a passkey login with proved code? · RattleStack</title>
+  <meta name="description" content="What a server has to check in a passkey login, a short function in Rattle that does it, and the steps that stay with the server.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-a-passkey-login-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I check a passkey login with proved code? · RattleStack">
+  <meta property="og:description" content="What a server has to check in a passkey login, a short function in Rattle that does it, and the steps that stay with the server.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-a-passkey-login-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I check a passkey login with proved code?</h1>
+        <p class="answer">Call <code>verify</code> from RattleStack Core's passkey library with the stored key, your site, the challenge that you sent and the stored count. It is proved to accept a login exactly if the signature, the challenge, the origin, the flags and the count are right by its written definition. The challenge, the lookup of the key and registration are up to your server. It has not been audited, so do not protect real secrets with it.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>What has to be checked</h2>
+<p>For a login, your server sends a random challenge. The browser returns an id that names the passkey, and three pieces of data: the client data, the authenticator data and a signature over both. The rules are in section 7.2 of <a href="https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion">Web Authentication Level 3</a>, a W3C Recommendation.</p>
+<ol>
+  <li><strong>The signature</strong>, with the public key that you stored for this passkey.</li>
+  <li><strong>The client data:</strong> it is for a login, and it has your challenge and your origin.</li>
+  <li><strong>The authenticator data:</strong> it is for your site, and it says that the user was there and was verified, by a PIN or a fingerprint for example.</li>
+  <li><strong>The sign count:</strong> it has grown since the last login, or both counts are zero.</li>
+</ol>
+
+<h2>The function</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.16.0. This is <code>src/lib.rt</code>, for the site <code>example.org</code>. Put your own there.</p>
+<pre><code>use stack_passkey::{Login, Policy, PublicKey, decode_cose_key, verify};
+
+ghost { use Rattle.stack_passkey.types as passkey };
+ghost { from Rattle.stack_passkey.specs.Defs use Counted, KeyRight, cose_of };
+
+/// What the server stored for one passkey.
+#[derive(Clone, Copy)]
+pub struct Credential {
+    pub key: PublicKey,
+    pub sign_count: u32,
+}
+
+/// The record for a new passkey, from the key and the count in a registration that you have checked.
+#[total]
+pub fn enroll(cose_key: &amp;[u8], sign_count: u32) -&gt; Option&lt;Credential&gt;
+    ensures key {
+        (made : types.Credential) → result ≡ Some made
+            → (cose_key.now ≡ cose_of made.key) × KeyRight made.key
+    }
+    ensures count { (made : types.Credential) → result ≡ Some made → made.sign_count ≡ sign_count }
+{
+    let Some(key) = decode_cose_key(cose_key) else { return None; };
+    Some(Credential { key, sign_count })
+}
+
+/// Check one login. `challenge` is what this server sent for it and has now deleted.
+#[total]
+pub fn log_in(
+    credential: &amp;Credential, challenge: &amp;[u8], authenticator_data: &amp;[u8], client_data: &amp;[u8], signature: &amp;[u8],
+) -&gt; Option&lt;Login&gt;
+    ensures challenge { (login : passkey.Login) → result ≡ Some login → 16 ≤ length challenge.now }
+    ensures verified { (login : passkey.Login) → result ≡ Some login → login.user_verified ≡ true }
+    ensures counted {
+        (login : passkey.Login) → result ≡ Some login → Counted credential.now.sign_count login.sign_count
+    }
+{
+    if challenge.len() &lt; 16 {
+        return None;
+    }
+    let policy = Policy::new(b&quot;example.org&quot;, b&quot;https://example.org&quot;);
+    match verify(
+        &amp;credential.key, &amp;policy, challenge, credential.sign_count, authenticator_data, client_data, signature,
+    ) {
+        Ok(login) =&gt; Some(login),
+        Err(_) =&gt; None,
+    }
+}</code></pre>
+<p><code>Policy::new</code> demands that the user was verified, and refuses a login from a frame of another site. The <code>ensures</code> clauses of <code>log_in</code> say that whoever gets in was verified, with a count that the stored one allows, for a challenge of at least 16 bytes. We set <code>user_verification</code> to false to see what happens, and the prover refused the program.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+<pre><code>load(&quot;@rattle//bazel:rules.bzl&quot;, &quot;rattle_library&quot;)
+
+rattle_library(
+    name = &quot;passkey_login&quot;,
+    deps = [&quot;@rattlestack_core//passkey:stack_passkey&quot;],
+)</code></pre>
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+<pre><code>from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)</code></pre>
+<p>All arguments are bytes. If the browser sent base64url text, decode it first. <code>challenge</code> is the random bytes, before base64url. The client data has no limit in the library, so limit the size of a request.</p>
+
+<h2>The key, at registration</h2>
+<p>A new passkey comes with its public key in a form called COSE. <code>decode_cose_key</code> reads two kinds: ES256 on P-256, which has 77 bytes, and EdDSA with Ed25519, which has 42. Every other kind, another order of the fields and extra bytes are refused. A P-256 key also has to be a point of the curve.</p>
+<p>Cut the key out of the authenticator data of the registration first. By <a href="https://www.w3.org/TR/webauthn-3/#sctn-attested-credential-data">section 6.5.1</a>, bytes 53 and 54, counted from 0, are the length of the credential id, with the high byte first. The id starts at byte 55, and the key follows it. The browser's <code>getPublicKey()</code> gives another form, which is refused.</p>
+<p>This step reads a key. It does not check the registration that the key came in.</p>
+
+<h2>Which mistakes this rules out</h2>
+<p>The contract says that a login is accepted exactly if a <a href="https://github.com/rattle-stack/core/blob/v0.16.0/passkey/specs/Defs.antt">written definition</a>, <code>Accepted</code>, holds. The names in brackets are the lines of the definition that such a login breaks.</p>
+<ul>
+  <li><strong>A wrong signature</strong> (<code>signed</code>). It has to be right for your stored key and for all bytes of both pieces of data.</li>
+  <li><strong>An answer to another challenge</strong> (<code>challenge</code>). It has to be the one that you pass.</li>
+  <li><strong>A login made on another site</strong> (<code>origin</code>, <code>rp_id</code>). The origin is compared byte by byte, so <code>https://example.org.evil.example</code> does not pass.</li>
+  <li><strong>A registration sent as a login</strong> (<code>type_right</code>). The type has to be <code>webauthn.get</code>.</li>
+  <li><strong>A login in a frame of another site</strong> (<code>cross_origin</code>, <code>top_origin</code>). You can allow one such site in the policy.</li>
+  <li><strong>A user who was not there or not verified</strong> (<code>present</code>, <code>verified</code>). You can turn the second check off in the policy.</li>
+  <li><strong>A count that did not grow</strong> (<code>counted</code>). This can mean that the passkey was copied. An authenticator that always sends zero passes while the stored count is zero, so for it the count shows nothing.</li>
+  <li><strong>Flags or a length that do not fit together</strong> (<code>backup</code>, <code>form</code>).</li>
+  <li><strong>A name that occurs twice</strong> (<code>type_right</code>, <code>challenge</code>, <code>origin</code>, <code>cross_origin</code>, <code>top_origin</code>). Two programs could read different values. Other names in the client data are not checked for this.</li>
+</ul>
+<p>More than 1024 bytes of authenticator data or 768 of challenge are refused too (<code>fits</code>). Those limits are the library's, not the standard's.</p>
+
+<h2>What is left to your server</h2>
+<p><strong>A login is not safe without these steps.</strong> The library remembers nothing and cannot see whether you did them.</p>
+<ul>
+  <li><strong>A fresh challenge, used once.</strong> Make at least 16 random bytes for every login, and keep them on the server. Delete them when an answer comes, right or wrong, and let them expire. If you accept a challenge twice, an old login can be sent again. The function above checks only the length.</li>
+  <li><strong>The right key.</strong> Look up the passkey by the credential id in the answer. See that it belongs to the user who logs in, and that <code>userHandle</code>, if there is one, names that user. Without a user name to start from, <code>userHandle</code> has to be there. If you sent a list of allowed passkeys, the id has to be in it.</li>
+  <li><strong>Storing the count.</strong> After a login, store the new <code>sign_count</code> and <code>backed_up</code>. Two logins at the same time can both pass against the same stored count, so read and store it in one transaction.</li>
+  <li><strong>Registration.</strong> Section 7.1 of the standard has its own list of checks, such as that the credential id is not taken yet. The library does none of them.</li>
+  <li><strong>Extensions,</strong> if you use any, and a change of <code>backup_eligible</code>, which should never happen.</li>
+  <li><strong>The rest of the login:</strong> TLS, the session that follows, and a limit on how often someone can try.</li>
+</ul>
+
+<h2>When a login is refused</h2>
+<p><code>verify</code> returns the reason, for your own log. Tell the sender only that the login was refused. Every reason but <code>TooLong</code> and <code>Signature</code> means that the signature was right.</p>
+<p><code>SignCount</code> means that all else was right and only the count was not. The standard calls that a signal, but not proof, of a copied passkey, and leaves the decision to you. The function above refuses it.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That these signatures are hard to forge, and that nobody finds two strings with the same SHA-256, are assumptions.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes.</li>
+  <li><strong>Other keys.</strong> RS256, ES384, ES512 and Ed448 are not in the library, so a passkey with such a key cannot log in.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.16.0/passkey">page</a> has every rule, and each place where it is stricter than the standard.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

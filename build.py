@@ -495,6 +495,132 @@ refused""")}
 <p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v{CORE_VERSION}/jwt">page</a> has every rule and every reason for a refusal.</p>""",
     ),
     dict(
+        slug="check-a-passkey-login-with-proved-code",
+        question="How do I check a passkey login with proved code?",
+        summary="What a server has to check in a passkey login, a short function in Rattle that does it, and the steps that stay with the server.",
+        answer=("Call <code>verify</code> from RattleStack Core's passkey library with the stored key, your site, the challenge that you sent and the "
+                "stored count. It is proved to accept a login exactly if the signature, the challenge, the origin, the flags and the count are right "
+                "by its written definition. The challenge, the lookup of the key and registration are up to your server. It has not been audited, so "
+                "do not protect real secrets with it."),
+        body=f"""<h2>What has to be checked</h2>
+<p>For a login, your server sends a random challenge. The browser returns an id that names the passkey, and three pieces of data: the client data, the authenticator data and a signature over both. The rules are in section 7.2 of <a href="https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion">Web Authentication Level 3</a>, a W3C Recommendation.</p>
+<ol>
+  <li><strong>The signature</strong>, with the public key that you stored for this passkey.</li>
+  <li><strong>The client data:</strong> it is for a login, and it has your challenge and your origin.</li>
+  <li><strong>The authenticator data:</strong> it is for your site, and it says that the user was there and was verified, by a PIN or a fingerprint for example.</li>
+  <li><strong>The sign count:</strong> it has grown since the last login, or both counts are zero.</li>
+</ol>
+
+<h2>The function</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.16.0. This is <code>src/lib.rt</code>, for the site <code>example.org</code>. Put your own there.</p>
+{code("""use stack_passkey::{Login, Policy, PublicKey, decode_cose_key, verify};
+
+ghost { use Rattle.stack_passkey.types as passkey };
+ghost { from Rattle.stack_passkey.specs.Defs use Counted, KeyRight, cose_of };
+
+/// What the server stored for one passkey.
+#[derive(Clone, Copy)]
+pub struct Credential {
+    pub key: PublicKey,
+    pub sign_count: u32,
+}
+
+/// The record for a new passkey, from the key and the count in a registration that you have checked.
+#[total]
+pub fn enroll(cose_key: &[u8], sign_count: u32) -> Option<Credential>
+    ensures key {
+        (made : types.Credential) → result ≡ Some made
+            → (cose_key.now ≡ cose_of made.key) × KeyRight made.key
+    }
+    ensures count { (made : types.Credential) → result ≡ Some made → made.sign_count ≡ sign_count }
+{
+    let Some(key) = decode_cose_key(cose_key) else { return None; };
+    Some(Credential { key, sign_count })
+}
+
+/// Check one login. `challenge` is what this server sent for it and has now deleted.
+#[total]
+pub fn log_in(
+    credential: &Credential, challenge: &[u8], authenticator_data: &[u8], client_data: &[u8], signature: &[u8],
+) -> Option<Login>
+    ensures challenge { (login : passkey.Login) → result ≡ Some login → 16 ≤ length challenge.now }
+    ensures verified { (login : passkey.Login) → result ≡ Some login → login.user_verified ≡ true }
+    ensures counted {
+        (login : passkey.Login) → result ≡ Some login → Counted credential.now.sign_count login.sign_count
+    }
+{
+    if challenge.len() < 16 {
+        return None;
+    }
+    let policy = Policy::new(b"example.org", b"https://example.org");
+    match verify(
+        &credential.key, &policy, challenge, credential.sign_count, authenticator_data, client_data, signature,
+    ) {
+        Ok(login) => Some(login),
+        Err(_) => None,
+    }
+}""")}
+<p><code>Policy::new</code> demands that the user was verified, and refuses a login from a frame of another site. The <code>ensures</code> clauses of <code>log_in</code> say that whoever gets in was verified, with a count that the stored one allows, for a challenge of at least 16 bytes. We set <code>user_verification</code> to false to see what happens, and the prover refused the program.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "passkey_login",
+    deps = ["@rattlestack_core//passkey:stack_passkey"],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+<p>All arguments are bytes. If the browser sent base64url text, decode it first. <code>challenge</code> is the random bytes, before base64url. The client data has no limit in the library, so limit the size of a request.</p>
+
+<h2>The key, at registration</h2>
+<p>A new passkey comes with its public key in a form called COSE. <code>decode_cose_key</code> reads two kinds: ES256 on P-256, which has 77 bytes, and EdDSA with Ed25519, which has 42. Every other kind, another order of the fields and extra bytes are refused. A P-256 key also has to be a point of the curve.</p>
+<p>Cut the key out of the authenticator data of the registration first. By <a href="https://www.w3.org/TR/webauthn-3/#sctn-attested-credential-data">section 6.5.1</a>, bytes 53 and 54, counted from 0, are the length of the credential id, with the high byte first. The id starts at byte 55, and the key follows it. The browser's <code>getPublicKey()</code> gives another form, which is refused.</p>
+<p>This step reads a key. It does not check the registration that the key came in.</p>
+
+<h2>Which mistakes this rules out</h2>
+<p>The contract says that a login is accepted exactly if a <a href="{CORE}/blob/v0.16.0/passkey/specs/Defs.antt">written definition</a>, <code>Accepted</code>, holds. The names in brackets are the lines of the definition that such a login breaks.</p>
+<ul>
+  <li><strong>A wrong signature</strong> (<code>signed</code>). It has to be right for your stored key and for all bytes of both pieces of data.</li>
+  <li><strong>An answer to another challenge</strong> (<code>challenge</code>). It has to be the one that you pass.</li>
+  <li><strong>A login made on another site</strong> (<code>origin</code>, <code>rp_id</code>). The origin is compared byte by byte, so <code>https://example.org.evil.example</code> does not pass.</li>
+  <li><strong>A registration sent as a login</strong> (<code>type_right</code>). The type has to be <code>webauthn.get</code>.</li>
+  <li><strong>A login in a frame of another site</strong> (<code>cross_origin</code>, <code>top_origin</code>). You can allow one such site in the policy.</li>
+  <li><strong>A user who was not there or not verified</strong> (<code>present</code>, <code>verified</code>). You can turn the second check off in the policy.</li>
+  <li><strong>A count that did not grow</strong> (<code>counted</code>). This can mean that the passkey was copied. An authenticator that always sends zero passes while the stored count is zero, so for it the count shows nothing.</li>
+  <li><strong>Flags or a length that do not fit together</strong> (<code>backup</code>, <code>form</code>).</li>
+  <li><strong>A name that occurs twice</strong> (<code>type_right</code>, <code>challenge</code>, <code>origin</code>, <code>cross_origin</code>, <code>top_origin</code>). Two programs could read different values. Other names in the client data are not checked for this.</li>
+</ul>
+<p>More than 1024 bytes of authenticator data or 768 of challenge are refused too (<code>fits</code>). Those limits are the library's, not the standard's.</p>
+
+<h2>What is left to your server</h2>
+<p><strong>A login is not safe without these steps.</strong> The library remembers nothing and cannot see whether you did them.</p>
+<ul>
+  <li><strong>A fresh challenge, used once.</strong> Make at least 16 random bytes for every login, and keep them on the server. Delete them when an answer comes, right or wrong, and let them expire. If you accept a challenge twice, an old login can be sent again. The function above checks only the length.</li>
+  <li><strong>The right key.</strong> Look up the passkey by the credential id in the answer. See that it belongs to the user who logs in, and that <code>userHandle</code>, if there is one, names that user. Without a user name to start from, <code>userHandle</code> has to be there. If you sent a list of allowed passkeys, the id has to be in it.</li>
+  <li><strong>Storing the count.</strong> After a login, store the new <code>sign_count</code> and <code>backed_up</code>. Two logins at the same time can both pass against the same stored count, so read and store it in one transaction.</li>
+  <li><strong>Registration.</strong> Section 7.1 of the standard has its own list of checks, such as that the credential id is not taken yet. The library does none of them.</li>
+  <li><strong>Extensions,</strong> if you use any, and a change of <code>backup_eligible</code>, which should never happen.</li>
+  <li><strong>The rest of the login:</strong> TLS, the session that follows, and a limit on how often someone can try.</li>
+</ul>
+
+<h2>When a login is refused</h2>
+<p><code>verify</code> returns the reason, for your own log. Tell the sender only that the login was refused. Every reason but <code>TooLong</code> and <code>Signature</code> means that the signature was right.</p>
+<p><code>SignCount</code> means that all else was right and only the count was not. The standard calls that a signal, but not proof, of a copied passkey, and leaves the decision to you. The function above refuses it.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That these signatures are hard to forge, and that nobody finds two strings with the same SHA-256, are assumptions.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes.</li>
+  <li><strong>Other keys.</strong> RS256, ES384, ES512 and Ed448 are not in the library, so a passkey with such a key cannot log in.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.16.0/passkey">page</a> has every rule, and each place where it is stricter than the standard.</p>""",
+    ),
+    dict(
         slug="check-that-an-entry-is-in-a-public-log",
         question="How do I check that an entry is in a public log?",
         summary="A command that checks an inclusion proof and a signed checkpoint, shown on a real entry of Go's checksum database.",
@@ -582,6 +708,146 @@ echo $?""")}
   <li><strong>The Python and shell lines.</strong> They ran as printed here, and the proof does not cover them.</li>
 </ul>
 <p>Rattle is a research toolchain, and nobody has audited the program.</p>""",
+    ),
+    dict(
+        slug="check-a-post-quantum-signature-with-proved-code",
+        question="How do I check a post-quantum signature (ML-DSA) with proved code?",
+        summary="A small Rattle program that checks ML-DSA signatures from FIPS 204, what the context string is, and what the answer false means.",
+        answer=("Call <code>verify</code>, <code>verify_65</code> or <code>verify_87</code> from RattleStack Core's mldsa library, for ML-DSA-44, ML-DSA-65 "
+                "or ML-DSA-87. If the answer is true, the signature is right by a definition written from FIPS 204. That is proved for every input. "
+                "The library only checks signatures, and it has not been audited, so do not protect anything of value with it."),
+        body=f"""<h2>Pick the function</h2>
+<p>ML-DSA is the signature scheme of <a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>, a NIST standard of August 2024. The standard says that it is believed to hold even against an attacker with a large quantum computer. It has three sets of parameters, and the signer picks one. The sizes are in bytes.</p>
+<ul>
+  <li><strong>ML-DSA-44:</strong> <code>verify</code>, with a public key of 1312 and a signature of 2420.</li>
+  <li><strong>ML-DSA-65:</strong> <code>verify_65</code>, with a public key of 1952 and a signature of 3309.</li>
+  <li><strong>ML-DSA-87:</strong> <code>verify_87</code>, with a public key of 2592 and a signature of 4627.</li>
+</ul>
+<p>Each takes the public key, the message, the context and the signature, in this order, and returns true or false. Decide in your program which set you expect.</p>
+
+<h2>A small program</h2>
+<p>It checks an ML-DSA-65 signature of a file. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.16.0. This is <code>src/main.rt</code>:</p>
+{code("""//! mldsa_check PUBLIC_KEY SIGNATURE MESSAGE
+//!
+//! The three arguments are paths of files. The first two hold the raw bytes.
+
+use stack_mldsa::verify_65;
+use std::env::Args;
+
+ghost { from Rattle.stack_mldsa.specs.Defs use ML-DSA-65 as ML_DSA_65, Verify };
+
+/// The context that the signer used. The standard's default is the empty string.
+const CONTEXT: &[u8] = b"";
+
+/// Whether the signature is right. A key or a signature of another length is refused.
+#[total]
+fn signed(public_key: &[u8], message: &[u8], context: &[u8], signature: &[u8]) -> bool
+    ensures yes { result ≡ true → Verify ML_DSA_65 public_key.now message.now signature.now context.now }
+{
+    let Some(public_key) = public_key.as_array::<1952>() else { return false; };
+    let Some(signature) = signature.as_array::<3309>() else { return false; };
+    verify_65(public_key, message, context, signature)
+}
+
+/// The bytes of the file that the next argument names.
+#[unconfined]
+fn next_file(arguments: &mut Args) -> Option<Vec<u8>> {
+    let path = std::str::from_utf8(arguments.next_bytes()?).ok()?;
+    std::fs::read(path).ok()
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next_bytes() else { return 2; };
+    let Some(public_key) = next_file(&mut arguments) else { return 2; };
+    let Some(signature) = next_file(&mut arguments) else { return 2; };
+    let Some(message) = next_file(&mut arguments) else { return 2; };
+    if signed(&public_key, &message, CONTEXT, &signature) {
+        println!("right");
+        0
+    } else {
+        println!("refused");
+        1
+    }
+}""")}
+<p>The <code>ensures</code> clause says that if <code>signed</code> returns true, the signature is right by the definition. It covers that function. <code>main</code> reads the files and has no contract. For another set, change the function, the two sizes, and the set that the <code>ghost</code> line and the clause name.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "mldsa_check",
+    deps = [
+        "@rattle//library/std",
+        "@rattlestack_core//mldsa:stack_mldsa",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+
+<h2>Try it</h2>
+<p>Core's tests have published signatures. These lines take one from the <a href="https://github.com/C2SP/wycheproof">Wycheproof</a> project and write its three parts to files. They need Python 3.</p>
+{code("""curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.16.0/mldsa/tests/vectors.json""")}
+{code("""python3 - <<'END'
+import json
+
+tests = json.load(open("vectors.json", "rb"))
+case = next(c for c in tests["cases"] if c["name"] == "wycheproof-65-1")
+open("key", "wb").write(bytes.fromhex(tests["keys"][case["key"] - 1]))
+open("signature", "wb").write(bytes.fromhex(case["signature"]))
+open("message", "wb").write(bytes.fromhex(case["message"]))
+END""")}
+<p>The message is <code>Hello world</code>, and the context is empty. Now check it, and then check another message with the same signature:</p>
+{code("""./mldsa_check key signature message
+echo $?
+echo "Hello word" > other
+./mldsa_check key signature other
+echo $?""")}
+<p>It prints:</p>
+{code("""right
+0
+refused
+1""")}
+<p>The program exits with 0 for a right signature, 1 for a refused one, and 2 if an argument is missing or a file cannot be read. The first signature is right: Core's build evaluates the definition on it, step by step, as part of a proof.</p>
+
+<h2>The context string</h2>
+<p>A signer can add up to 255 bytes that say what the signature is for, such as the name of a protocol. They are signed with the message but are not in the signature, so you have to know them. The standard's default is the empty string.</p>
+<ul>
+  <li>Pass exactly the bytes that the signer used. They are part of what was signed.</li>
+  <li>With more than 255 bytes the answer is false.</li>
+  <li>Use a constant of your program. If the context comes along with the message, it no longer tells you what the signature was for.</li>
+</ul>
+
+<h2>What true and false mean</h2>
+<p><strong>True is always the standard's answer.</strong> The contract calls this <code>sound</code>.</p>
+<p><strong>False has one gap.</strong> Two steps of the standard read the output of a hash function until they have enough numbers, with no upper limit. The library stops after a fixed number of bytes and then returns false:</p>
+<ul>
+  <li><strong>1008 bytes</strong> for each polynomial that is made from the public key (<code>RejNTTPoly</code>).</li>
+  <li><strong>272 bytes</strong> for the one that is made from the signature (<code>SampleInBall</code>).</li>
+</ul>
+<p>If both steps end within these limits, false is the standard's answer too. The contract calls this <code>complete</code>. If they do not, a signature that the standard accepts is refused.</p>
+<p>Appendix C of the standard says that programs should not have such limits. If they do, 894 and 221 bytes are the lowest that it allows, and for those it gives a probability of about 2<sup>-256</sup> or less. That number is the standard's, and nothing here proves it. In the published tests that we use, the longest run of the first kind takes 783 bytes.</p>
+
+<h2>What it does not do</h2>
+<ul>
+  <li><strong>Signing and making keys.</strong> The library only checks.</li>
+  <li><strong>HashML-DSA.</strong> This variant signs a hash of the message, and the standard keeps the two apart. The library has no function for it. Hashing the message yourself does not help.</li>
+  <li><strong>Key files.</strong> The functions take the raw bytes of FIPS 204. They read no PEM files and no certificates.</li>
+  <li><strong>Whose key it is.</strong> Get the public key from a place you trust, not from beside the signature.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> No theorem says that these signatures are hard to forge, with or without a quantum computer.</li>
+  <li><strong>That every signature made by the standard's signer is accepted.</strong> Published test signatures cover it.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. Nothing in a check is secret.</li>
+</ul>
+<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.16.0/mldsa">page</a> says more about the limits, and the <a href="{CORE}/blob/v0.16.0/mldsa/specs/Defs.antt">definition</a> uses the names and algorithm numbers of the standard.</p>""",
     ),
     dict(
         slug="check-a-signed-download-with-proved-code",
