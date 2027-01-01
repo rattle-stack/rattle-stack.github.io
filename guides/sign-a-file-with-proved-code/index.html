@@ -42,11 +42,11 @@
     <div class="wrap prose">
 <h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/minisign_sign-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/minisign_sign-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_sign-x86_64-linux</code></pre>
-<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.14.0/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.15.0/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
 
 <h2>Try it</h2>
 <p>This makes a key with <a href="https://jedisct1.github.io/minisign/">minisign</a> 0.11, signs a file with the proved program, and checks it with minisign.</p>
@@ -62,7 +62,7 @@ minisign -V -p minisign.pub -m hello.txt</code></pre>
   <li><strong>The signature verifies</strong> with the public key that belongs to the secret key, by the same definition that minisign_verify is proved against. This assumes nothing about the curve, because the program checks before it writes.</li>
   <li><strong>At every moment,</strong> also if the program is stopped halfway: it has only read, or it is writing that file.</li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.14.0/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.15.0/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
 
 <h2>What is not proved</h2>
 <ul>

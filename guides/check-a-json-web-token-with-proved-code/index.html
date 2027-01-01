@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I check a JSON Web Token with proved code? · RattleStack</title>
+  <meta name="description" content="What has to be checked in a JWT, the well-known mistakes, and a small program in Rattle that refuses them.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-a-json-web-token-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I check a JSON Web Token with proved code? · RattleStack">
+  <meta property="og:description" content="What has to be checked in a JWT, the well-known mistakes, and a small program in Rattle that refuses them.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-a-json-web-token-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I check a JSON Web Token with proved code?</h1>
+        <p class="answer">Call <code>verify_ed25519</code> or <code>verify_hs256</code> from RattleStack Core's jwt library with the issuer and audience that you expect. It is proved to accept a token exactly if the signature, the header, the dates, the issuer and the audience are right by its written definition. It has not been audited, so do not protect real secrets with it.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>What has to be checked</h2>
+<p>A signed token is three pieces of base64url text with dots between them: a header, a payload with the claims, and a signature. The rules are in <a href="https://www.rfc-editor.org/rfc/rfc7519">RFC 7519</a>, and <a href="https://www.rfc-editor.org/rfc/rfc8725">RFC 8725</a> lists what goes wrong in practice.</p>
+<ol>
+  <li><strong>The signature</strong>, with your key and the algorithm that you chose.</li>
+  <li><strong>The header:</strong> it names that algorithm, and it asks for no extension that you do not know.</li>
+  <li><strong>The dates:</strong> now is before <code>exp</code>, and not before <code>nbf</code>.</li>
+  <li><strong>Who it is from and for:</strong> <code>iss</code> is the server that you trust, and <code>aud</code> names your service.</li>
+</ol>
+
+<h2>A small program</h2>
+<p>It takes a token as its argument and accepts it only from one login server, for one service. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. This is <code>src/main.rt</code>:</p>
+<pre><code>//! token_check TOKEN
+
+use stack_jwt::{Claims, Policy, verify_ed25519};
+use std::time::UNIX_EPOCH;
+
+ghost { use Rattle.stack_jwt.types as jwt };
+
+/// The public key of the login server. This one is a test key: put yours here.
+const LOGIN_KEY: [u8; 32] = [
+    0xf5, 0xcf, 0xa8, 0x56, 0xd0, 0x28, 0x7a, 0xc3, 0x52, 0xf6, 0x06, 0x14, 0xd1, 0x5f, 0x0a, 0x4b,
+    0xce, 0xd4, 0x8e, 0x69, 0x08, 0xf2, 0x32, 0x23, 0x09, 0x66, 0xae, 0xb7, 0x8c, 0x11, 0x4c, 0x86,
+];
+
+/// The claims of a token that the login server signed for this service and that has not expired.
+#[total]
+fn admit(token: &amp;[u8], now: u64, out: &amp;mut [u8]) -&gt; Option&lt;Claims&gt;
+    ensures live {
+        (claims : jwt.Claims) → result ≡ Some claims
+            → (date : ℕ) × (claims.expires ≡ Some date) × (now &lt; date)
+    }
+{
+    let policy = Policy::new(Some(b&quot;https://login.example&quot;), Some(b&quot;my-api&quot;));
+    match verify_ed25519(&amp;LOGIN_KEY, token, &amp;policy, now, out) {
+        Ok(claims) =&gt; Some(claims),
+        Err(_) =&gt; None,
+    }
+}
+
+#[unconfined]
+fn main() -&gt; u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next_bytes() else { return 2; };
+    let Some(token) = arguments.next_bytes() else { return 2; };
+    let Ok(time) = UNIX_EPOCH.try_elapsed() else { return 2; };
+    let mut payload = [0u8; 2048];
+    match admit(token, time.as_secs(), &amp;mut payload) {
+        Some(claims) =&gt; {
+            println!(&quot;accepted, {} bytes of claims&quot;, claims.length);
+            0
+        }
+        None =&gt; {
+            println!(&quot;refused&quot;);
+            1
+        }
+    }
+}</code></pre>
+<p><code>Policy::new</code> demands an <code>exp</code> and allows no leeway between clocks. The <code>ensures</code> clause says that whatever <code>admit</code> lets in has a date that is still to come. We set <code>expiry_required</code> to false to see what happens, and the prover refused the program.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+<pre><code>load(&quot;@rattle//bazel:rules.bzl&quot;, &quot;rattle_binary&quot;)
+
+rattle_binary(
+    name = &quot;token_check&quot;,
+    deps = [
+        &quot;@rattle//library/std&quot;,
+        &quot;@rattlestack_core//jwt:stack_jwt&quot;,
+    ],
+)</code></pre>
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+<pre><code>from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)</code></pre>
+
+<h2>Try it</h2>
+<p>The first token is signed with the test key and runs out in the year 2100. The second has the same claims, the algorithm <code>none</code> and no signature.</p>
+<pre><code>GOOD=eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2xvZ2luLmV4YW1wbGUiLCJhdWQiOiJteS1hcGkiLCJzdWIiOiJhZGEiLCJleHAiOjQxMDI0NDQ4MDB9.ZFQup8cdG-zOHD2kZ1jWSFJ8id-7bgwF1T4NC2Kq8pcjVo94wC90WqMsHctbmdMb_18XQdLr6OoJ-ZD-hTpJAg
+NONE=eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2xvZ2luLmV4YW1wbGUiLCJhdWQiOiJteS1hcGkiLCJzdWIiOiJhZGEiLCJleHAiOjQxMDI0NDQ4MDB9.
+./token_check &quot;$GOOD&quot;
+./token_check &quot;$NONE&quot;</code></pre>
+<p>It prints:</p>
+<pre><code>accepted, 75 bytes of claims
+refused</code></pre>
+<p>The exit codes are 0 and 1. <code>verify_ed25519</code> returns the reason for a refusal, for your own log. Tell the sender only that the token was refused.</p>
+<p>For HS256, call <code>verify_hs256(key, token, &amp;policy, now, out)</code>. The key is shared with the server that makes the tokens and has at least 32 bytes.</p>
+
+<h2>Which mistakes this rules out</h2>
+<p>The contract says that a token is accepted exactly if a <a href="https://github.com/rattle-stack/core/blob/v0.15.0/jwt/specs/Defs.antt">written definition</a> holds and its payload fits in <code>out</code>. The names in brackets are the lines of the definition that such a token breaks.</p>
+<ul>
+  <li><strong><code>"alg":"none"</code></strong> (<code>signed</code>, <code>alg</code>). There is no such algorithm here. A token without a right signature is refused.</li>
+  <li><strong>Algorithm confusion</strong> (<code>signed</code>, <code>alg</code>). An attacker uses your public key as the key of an HS256 token. The function that you call decides the algorithm, never the token, and <code>verify_ed25519</code> accepts only Ed25519 signatures. Never call <code>verify_hs256</code> with a public key. The library cannot tell.</li>
+  <li><strong>No <code>exp</code>, or an old one</strong> (<code>has_expiry</code>, <code>unexpired</code>). <code>Policy::new</code> demands the claim. You can turn that off.</li>
+  <li><strong>A token for another service</strong> (<code>audience</code>). If your policy names an audience, <code>aud</code> has to name it, alone or in a list. If it names none, every token with an <code>aud</code> is refused.</li>
+  <li><strong>An unknown extension</strong> (<code>crit</code>). The library knows none, so it refuses every token with <code>crit</code>.</li>
+  <li><strong>A name that occurs twice</strong> (<code>names</code>, <code>typed</code>). Two programs could read different values. All names in the header have to differ, also after escapes such as <code>\u0061</code> are read. The seven registered claims may occur only once. Your own claims are not checked for this.</li>
+</ul>
+<p>The issuer is checked only if your policy names one. With <code>None</code>, every issuer passes.</p>
+
+<h2>What it does not do</h2>
+<ul>
+  <li><strong>RSA and ECDSA.</strong> Tokens with RS256, PS256 or ES256 are refused.</li>
+  <li><strong>Encrypted tokens (JWE).</strong></li>
+  <li><strong>Fetching keys.</strong> <code>key_id</code> reads the <code>kid</code> of a token so that you can pick a key. Anyone can have written it. <a href="https://github.com/rattle-stack/core/tree/v0.15.0/jwk">jwk</a> finds the key with that id in a key set that you fetched.</li>
+  <li><strong>Replay.</strong> Nothing remembers a <code>jti</code>, so a token can be used again until it expires.</li>
+  <li><strong>Your own claims.</strong> After <code>Ok</code>, the payload is at the start of <code>out</code>. Read it with Core's <a href="https://github.com/rattle-stack/core/tree/v0.15.0/json">json</a> library.</li>
+  <li><strong>Some unusual tokens.</strong> A header of more than 1024 bytes and a date with a fraction are refused, though RFC 7519 allows them.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That HMAC and Ed25519 are hard to forge is an assumption.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes.</li>
+  <li><strong>The clock.</strong> The library believes the time that you give it.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.15.0/jwt">page</a> has every rule and every reason for a refusal.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

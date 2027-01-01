@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.12.0"
-CORE_VERSION = "0.14.0"
+CORE_VERSION = "0.15.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.12.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All forty-seven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All fifty-two libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -246,8 +246,8 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has twenty-five: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes and age files with a passphrase. Each is proved to return what its written definition says. None has been audited, "
+        answer=("RattleStack Core has twenty-nine: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, the key sets and signed tokens that go with them, and stored password strings. Each is proved to return what its written definition says. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
@@ -256,11 +256,13 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
   <li><strong>Turn a password into a key or a stored hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/argon2">argon2</a>, Argon2id from RFC 9106, or <a href="{CORE}/tree/v{CORE_VERSION}/scrypt">scrypt</a>, from RFC 7914, with PBKDF2-HMAC-SHA-256.</li>
+  <li><strong>Store and check a login password:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/phc">phc</a>, the <code>$argon2id$</code> strings that the Argon2 reference program writes. It refuses a string that costs more than your limits.</li>
+  <li><strong>Check a JSON Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/jwt">jwt</a>, for HS256 and Ed25519. It checks the signature, the header, the dates, the issuer and the audience. <a href="{CORE}/tree/v{CORE_VERSION}/jws">jws</a> makes tokens and checks signatures alone, and <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the public key in a login server's key set. <a href="../check-a-json-web-token-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a>, from RFC 9180. You bring fresh random bytes for every message.</li>
   <li><strong>Lock a file with a passphrase:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/agepass">agepass</a>, for the age format. What it writes is proved to open again with the same passphrase. Two finished commands <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_passphrase_encrypt">lock</a> and <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_passphrase_decrypt">open</a> files.</li>
   <li><strong>Split a key among people:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/shamir">shamir</a>. Any k shares give it back. <a href="../split-a-secret-with-proved-code/">A guide</a> says what is proved about fewer.</li>
-  <li><strong>Check a public log:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/merkle">merkle</a>, for the trees of RFC 9162 that Certificate Transparency uses. <a href="{CORE}/tree/v{CORE_VERSION}/checkpoint">checkpoint</a> checks the log's signature too, and is tested on an entry of Go's checksum database.</li>
+  <li><strong>Check a public log:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/merkle">merkle</a>, for the trees of RFC 9162 that Certificate Transparency uses. <a href="{CORE}/tree/v{CORE_VERSION}/checkpoint">checkpoint</a> checks the log's signature too, and is tested on an entry of Go's checksum database. The command <a href="{CORE}/tree/v{CORE_VERSION}/examples/log_check">log_check</a> does both for one entry. <a href="../check-that-an-entry-is-in-a-public-log/">A guide</a> checks a real one.</li>
   <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2b">blake2b</a> and <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
   <li><strong>Check or sign a download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. Guides show the finished commands that <a href="../check-a-signed-download-with-proved-code/">check</a> and <a href="../sign-a-file-with-proved-code/">sign</a>.</li>
   <li><strong>Check a signed git commit:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sshsig">sshsig</a>, for SSH signatures by Ed25519 keys. <a href="../check-an-ssh-signature-with-proved-code/">A guide</a> shows the finished command.</li>
@@ -282,7 +284,7 @@ rattle-stack check --dry-run''')}
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig and sshsig, whose signers check their own public signature, and the parser of age identities, whose steps depend on the key. It also leaves out argon2id, scrypt itself and agepass, which calls scrypt. Argon2id and scrypt read memory at places that depend on the password by design. Nothing in checkpoint is secret, so it is not in the test. Hex, Base32 and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig and sshsig, whose signers check their own public signature, and the parser of age identities, whose steps depend on the key. It also leaves out argon2id and scrypt themselves, and phc and agepass, which call them. Argon2id and scrypt read memory at places that depend on the password by design. Nothing in checkpoint is secret, so it is not in the test. Of jws it covers HS256, and jwt hands its key straight to jws. Hex, Base32 and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions. The one exception is shamir: its theorem is about secrecy, if the random bytes are good.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
@@ -330,8 +332,8 @@ let ok = combine(&[1, 2, 7], &rows, &mut secret_again);""")}
                 "right for the bytes that it read, the key and the namespace. That is proved for the whole program. It has not been audited."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/ssh_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/ssh_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x ssh_verify-x86_64-linux""")}
 
@@ -367,6 +369,221 @@ git cat-file commit "$commit" | perl -0777 -pe "s/$header/\\$1/" |
 <p>The <a href="{CORE}/tree/v{CORE_VERSION}/sshsig#what-is-accepted">library's page</a> lists each case where its answer differs from <code>ssh-keygen</code>. Nobody has audited the program.</p>""",
     ),
     dict(
+        slug="check-a-json-web-token-with-proved-code",
+        question="How do I check a JSON Web Token with proved code?",
+        summary="What has to be checked in a JWT, the well-known mistakes, and a small program in Rattle that refuses them.",
+        answer=("Call <code>verify_ed25519</code> or <code>verify_hs256</code> from RattleStack Core's jwt library with the issuer and audience "
+                "that you expect. It is proved to accept a token exactly if the signature, the header, the dates, the issuer and the audience "
+                "are right by its written definition. It has not been audited, so do not protect real secrets with it."),
+        body=f"""<h2>What has to be checked</h2>
+<p>A signed token is three pieces of base64url text with dots between them: a header, a payload with the claims, and a signature. The rules are in <a href="https://www.rfc-editor.org/rfc/rfc7519">RFC 7519</a>, and <a href="https://www.rfc-editor.org/rfc/rfc8725">RFC 8725</a> lists what goes wrong in practice.</p>
+<ol>
+  <li><strong>The signature</strong>, with your key and the algorithm that you chose.</li>
+  <li><strong>The header:</strong> it names that algorithm, and it asks for no extension that you do not know.</li>
+  <li><strong>The dates:</strong> now is before <code>exp</code>, and not before <code>nbf</code>.</li>
+  <li><strong>Who it is from and for:</strong> <code>iss</code> is the server that you trust, and <code>aud</code> names your service.</li>
+</ol>
+
+<h2>A small program</h2>
+<p>It takes a token as its argument and accepts it only from one login server, for one service. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. This is <code>src/main.rt</code>:</p>
+{code("""//! token_check TOKEN
+
+use stack_jwt::{Claims, Policy, verify_ed25519};
+use std::time::UNIX_EPOCH;
+
+ghost { use Rattle.stack_jwt.types as jwt };
+
+/// The public key of the login server. This one is a test key: put yours here.
+const LOGIN_KEY: [u8; 32] = [
+    0xf5, 0xcf, 0xa8, 0x56, 0xd0, 0x28, 0x7a, 0xc3, 0x52, 0xf6, 0x06, 0x14, 0xd1, 0x5f, 0x0a, 0x4b,
+    0xce, 0xd4, 0x8e, 0x69, 0x08, 0xf2, 0x32, 0x23, 0x09, 0x66, 0xae, 0xb7, 0x8c, 0x11, 0x4c, 0x86,
+];
+
+/// The claims of a token that the login server signed for this service and that has not expired.
+#[total]
+fn admit(token: &[u8], now: u64, out: &mut [u8]) -> Option<Claims>
+    ensures live {
+        (claims : jwt.Claims) → result ≡ Some claims
+            → (date : ℕ) × (claims.expires ≡ Some date) × (now < date)
+    }
+{
+    let policy = Policy::new(Some(b"https://login.example"), Some(b"my-api"));
+    match verify_ed25519(&LOGIN_KEY, token, &policy, now, out) {
+        Ok(claims) => Some(claims),
+        Err(_) => None,
+    }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next_bytes() else { return 2; };
+    let Some(token) = arguments.next_bytes() else { return 2; };
+    let Ok(time) = UNIX_EPOCH.try_elapsed() else { return 2; };
+    let mut payload = [0u8; 2048];
+    match admit(token, time.as_secs(), &mut payload) {
+        Some(claims) => {
+            println!("accepted, {} bytes of claims", claims.length);
+            0
+        }
+        None => {
+            println!("refused");
+            1
+        }
+    }
+}""")}
+<p><code>Policy::new</code> demands an <code>exp</code> and allows no leeway between clocks. The <code>ensures</code> clause says that whatever <code>admit</code> lets in has a date that is still to come. We set <code>expiry_required</code> to false to see what happens, and the prover refused the program.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "token_check",
+    deps = [
+        "@rattle//library/std",
+        "@rattlestack_core//jwt:stack_jwt",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+
+<h2>Try it</h2>
+<p>The first token is signed with the test key and runs out in the year 2100. The second has the same claims, the algorithm <code>none</code> and no signature.</p>
+{code("""GOOD=eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2xvZ2luLmV4YW1wbGUiLCJhdWQiOiJteS1hcGkiLCJzdWIiOiJhZGEiLCJleHAiOjQxMDI0NDQ4MDB9.ZFQup8cdG-zOHD2kZ1jWSFJ8id-7bgwF1T4NC2Kq8pcjVo94wC90WqMsHctbmdMb_18XQdLr6OoJ-ZD-hTpJAg
+NONE=eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2xvZ2luLmV4YW1wbGUiLCJhdWQiOiJteS1hcGkiLCJzdWIiOiJhZGEiLCJleHAiOjQxMDI0NDQ4MDB9.
+./token_check "$GOOD"
+./token_check "$NONE"
+""")}
+<p>It prints:</p>
+{code("""accepted, 75 bytes of claims
+refused""")}
+<p>The exit codes are 0 and 1. <code>verify_ed25519</code> returns the reason for a refusal, for your own log. Tell the sender only that the token was refused.</p>
+<p>For HS256, call <code>verify_hs256(key, token, &amp;policy, now, out)</code>. The key is shared with the server that makes the tokens and has at least 32 bytes.</p>
+
+<h2>Which mistakes this rules out</h2>
+<p>The contract says that a token is accepted exactly if a <a href="{CORE}/blob/v{CORE_VERSION}/jwt/specs/Defs.antt">written definition</a> holds and its payload fits in <code>out</code>. The names in brackets are the lines of the definition that such a token breaks.</p>
+<ul>
+  <li><strong><code>"alg":"none"</code></strong> (<code>signed</code>, <code>alg</code>). There is no such algorithm here. A token without a right signature is refused.</li>
+  <li><strong>Algorithm confusion</strong> (<code>signed</code>, <code>alg</code>). An attacker uses your public key as the key of an HS256 token. The function that you call decides the algorithm, never the token, and <code>verify_ed25519</code> accepts only Ed25519 signatures. Never call <code>verify_hs256</code> with a public key. The library cannot tell.</li>
+  <li><strong>No <code>exp</code>, or an old one</strong> (<code>has_expiry</code>, <code>unexpired</code>). <code>Policy::new</code> demands the claim. You can turn that off.</li>
+  <li><strong>A token for another service</strong> (<code>audience</code>). If your policy names an audience, <code>aud</code> has to name it, alone or in a list. If it names none, every token with an <code>aud</code> is refused.</li>
+  <li><strong>An unknown extension</strong> (<code>crit</code>). The library knows none, so it refuses every token with <code>crit</code>.</li>
+  <li><strong>A name that occurs twice</strong> (<code>names</code>, <code>typed</code>). Two programs could read different values. All names in the header have to differ, also after escapes such as <code>\\u0061</code> are read. The seven registered claims may occur only once. Your own claims are not checked for this.</li>
+</ul>
+<p>The issuer is checked only if your policy names one. With <code>None</code>, every issuer passes.</p>
+
+<h2>What it does not do</h2>
+<ul>
+  <li><strong>RSA and ECDSA.</strong> Tokens with RS256, PS256 or ES256 are refused.</li>
+  <li><strong>Encrypted tokens (JWE).</strong></li>
+  <li><strong>Fetching keys.</strong> <code>key_id</code> reads the <code>kid</code> of a token so that you can pick a key. Anyone can have written it. <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the key with that id in a key set that you fetched.</li>
+  <li><strong>Replay.</strong> Nothing remembers a <code>jti</code>, so a token can be used again until it expires.</li>
+  <li><strong>Your own claims.</strong> After <code>Ok</code>, the payload is at the start of <code>out</code>. Read it with Core's <a href="{CORE}/tree/v{CORE_VERSION}/json">json</a> library.</li>
+  <li><strong>Some unusual tokens.</strong> A header of more than 1024 bytes and a date with a fraction are refused, though RFC 7519 allows them.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That HMAC and Ed25519 are hard to forge is an assumption.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes.</li>
+  <li><strong>The clock.</strong> The library believes the time that you give it.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v{CORE_VERSION}/jwt">page</a> has every rule and every reason for a refusal.</p>""",
+    ),
+    dict(
+        slug="check-that-an-entry-is-in-a-public-log",
+        question="How do I check that an entry is in a public log?",
+        summary="A command that checks an inclusion proof and a signed checkpoint, shown on a real entry of Go's checksum database.",
+        answer=("With the log's public key and a proof file. RattleStack's log_check, for x86-64 Linux, exits with 0 only if the key signed the "
+                "checkpoint and the proof leads from your entry to it. That is proved for the whole program. It needs no network, and it has not been audited."),
+        body=f"""<h2>What a transparency log is</h2>
+<p>It is a public list that is only meant to grow. Go's checksum database, <a href="https://sum.golang.org">sum.golang.org</a>, is one. It lists the hashes of each module version, so that everyone can get the same code for the same version. You do not need the whole list to check one entry. Two small things are enough.</p>
+<ul>
+  <li><strong>The signed checkpoint</strong> has the number of entries and one hash, the root, that stands for all of them. The log signs it, and so says which list it vouches for.</li>
+  <li><strong>The inclusion proof</strong> is the number of your entry and a few more hashes. Hashed together with your entry in the right order, they have to give the root. The log below has 75 million entries, and the proof has 27 hashes.</li>
+</ul>
+
+<h2>Get the command</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/log_check-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x log_check-x86_64-linux""")}
+
+<h2>Check a real entry</h2>
+<p>Core's tests have a recorded answer of sum.golang.org for the module <code>rsc.io/quote</code> v1.5.2: the entry, its number, the hashes and the checkpoint.</p>
+{code("""curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.15.0/checkpoint/tests/vectors/gosumdb.json""")}
+<p>Go's server does not hand out proof files, so these lines put the parts into <a href="https://c2sp.org/tlog-proof">the format</a> that the command reads. They need Python 3.</p>
+{code(r"""python3 - <<'END'
+import base64, json
+
+found = json.load(open("gosumdb.json", "rb"))
+text = f"c2sp.org/tlog-proof@v1\nindex {found['index']}\n"
+for one in found["path"]:
+    text += base64.b64encode(bytes.fromhex(one)).decode() + "\n"
+text += "\n" + found["note"]
+open("entry.tlog-proof", "wb").write(text.encode())
+open("entry", "wb").write(found["record"].encode())
+END
+cat entry""")}
+<p>The last line prints the entry. It is two lines, as in a <code>go.sum</code> file:</p>
+{code("""rsc.io/quote v1.5.2 h1:w5fcysjrx7yqtD/aO+QwRjYZOKnaM9Uh2b40tElTs3Y=
+rsc.io/quote v1.5.2/go.mod h1:LzX7hefJvL54yjefDEDHNONDjII0t9xZLPXsUe+TKr0=""")}
+<p>Now check it. The three arguments are the log's key, the first line of its checkpoints and the text of the proof file. The key is the Ed25519 one <a href="https://github.com/golang/go/blob/master/src/cmd/go/internal/modfetch/key.go">in Go's source</a>.</p>
+{code("""KEY=sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8
+./log_check-x86_64-linux "$KEY" "go.sum database tree" "$(cat entry.tlog-proof)" < entry
+echo $?""")}
+<p>It prints only the exit code, <code>0</code>. Now change one digit of the hash in the entry:</p>
+{code("""sed 's/h1:w5/h1:w6/' entry |
+  ./log_check-x86_64-linux "$KEY" "go.sum database tree" "$(cat entry.tlog-proof)"
+echo $?""")}
+<p>It prints:</p>
+{code("""The proof does not show that this entry is in the log.
+1""")}
+<p>Every byte of the entry counts. Without the newline at its end it is another entry, and the exit code is 1 too.</p>
+
+<h2>Exit codes</h2>
+<ul>
+  <li><strong>0:</strong> the entry is in the log of the signed checkpoint, at the number in the proof file.</li>
+  <li><strong>1:</strong> the checkpoint is signed, but the proof does not show that.</li>
+  <li><strong>2:</strong> there are not three arguments.</li>
+  <li><strong>3:</strong> the entry could not be read, or it has 2^61 - 1 bytes or more.</li>
+  <li><strong>4:</strong> the first argument is not an Ed25519 key in the form that logs publish.</li>
+  <li><strong>5:</strong> the third argument is not a proof file, or is longer than 131071 bytes.</li>
+  <li><strong>6:</strong> the key did not sign the checkpoint, it is no checkpoint, or its first line is not your second argument.</li>
+</ul>
+<p>Every code but 0 comes with a message on standard error.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> the key signed the checkpoint, and all of the entry was read. Every list with the size and the root of that checkpoint has your entry at that number, or else there are two different strings with the same SHA-256.</li>
+  <li><strong>Exit code 1:</strong> the hashes do not lead to the root. An honest proof never gets this answer.</li>
+  <li><strong>The other codes</strong> each have their own promise, so a failed read is never reported as a missing entry.</li>
+</ul>
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/examples/log_check">contract is on <code>main</code></a>.</p>
+
+<h2>What it cannot show</h2>
+<ul>
+  <li><strong>That everyone sees the same log.</strong> A dishonest log can sign one tree for you and another for somebody else, and both checks give 0. To notice, compare checkpoints with other people. The command checks the signature of your key and ignores all others, also those of witnesses.</li>
+  <li><strong>That the entry is true,</strong> or that the module is safe. It only shows that the log has it.</li>
+  <li><strong>That the checkpoint is new.</strong> The command does not look at its age.</li>
+  <li><strong>Whose key it is.</strong> Get the key from a place you trust, not from beside the proof file.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That signatures are hard to forge, and that nobody finds two strings with the same SHA-256, are assumptions.</li>
+  <li><strong>Timing.</strong> The proofs do not cover it.</li>
+  <li><strong>The system underneath.</strong> The proof takes Rattle's description of Linux as given.</li>
+  <li><strong>The Python and shell lines.</strong> They ran as printed here, and the proof does not cover them.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the program.</p>""",
+    ),
+    dict(
         slug="check-a-signed-download-with-proved-code",
         question="Can I check a signed download with proved code?",
         summary="A command that checks minisign signatures, such as those on Zig releases, with a proof about the whole program.",
@@ -374,8 +591,8 @@ git cat-file commit "$commit" | perl -0777 -pe "s/$header/\\$1/" |
                 "read. That is proved for the whole program, from its arguments to its exit code. It has not been audited."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/minisign_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_verify-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
@@ -412,8 +629,8 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
                 "sign releases that people rely on with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/minisign_sign-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/minisign_sign-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_sign-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -450,8 +667,8 @@ minisign -V -p minisign.pub -m hello.txt""")}
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/age_decrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_decrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -492,8 +709,8 @@ echo hello | age -r "$(age-keygen -y key.txt)" > hello.age
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/age_encrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/age_encrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_encrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -578,7 +795,7 @@ rattle-stack new packets --with core-binary@{STARTER_CORE}''')}
         <h2>Projects</h2>
         <ul class="cards">
           <li><a class="card" href="{REGISTRY}"><strong>Package directory</strong><span>Every listing with its author, exact version, release checksum and what was checked.</span></a></li>
-          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Thirty-six libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
+          <li><a class="card" href="{CORE}"><strong>Core libraries</strong><span>Libraries for bytes, frames, text, encodings, checksums, cryptography, number theory and dates, built with their proofs on every change.</span></a></li>
           <li><a class="card" href="{TOOLS}"><strong>Tools</strong><span>The command-line client, an MCP server, a Claude Code plugin and a VS Code extension.</span></a></li>
           <li><a class="card" href="https://github.com/rattle-stack/rattlebench"><strong>RattleBench</strong><span>Tasks for measuring how well coding agents write, repair and review Rattle.</span></a></li>
         </ul>
@@ -622,7 +839,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): forty-seven libraries built with their proofs",
+              f"- [Core]({CORE}): fifty-two libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)

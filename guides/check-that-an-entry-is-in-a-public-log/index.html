@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I check that an entry is in a public log? · RattleStack</title>
+  <meta name="description" content="A command that checks an inclusion proof and a signed checkpoint, shown on a real entry of Go&#x27;s checksum database.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-that-an-entry-is-in-a-public-log/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I check that an entry is in a public log? · RattleStack">
+  <meta property="og:description" content="A command that checks an inclusion proof and a signed checkpoint, shown on a real entry of Go&#x27;s checksum database.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-that-an-entry-is-in-a-public-log/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I check that an entry is in a public log?</h1>
+        <p class="answer">With the log's public key and a proof file. RattleStack's log_check, for x86-64 Linux, exits with 0 only if the key signed the checkpoint and the proof leads from your entry to it. That is proved for the whole program. It needs no network, and it has not been audited.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>What a transparency log is</h2>
+<p>It is a public list that is only meant to grow. Go's checksum database, <a href="https://sum.golang.org">sum.golang.org</a>, is one. It lists the hashes of each module version, so that everyone can get the same code for the same version. You do not need the whole list to check one entry. Two small things are enough.</p>
+<ul>
+  <li><strong>The signed checkpoint</strong> has the number of entries and one hash, the root, that stands for all of them. The log signs it, and so says which list it vouches for.</li>
+  <li><strong>The inclusion proof</strong> is the number of your entry and a few more hashes. Hashed together with your entry in the right order, they have to give the root. The log below has 75 million entries, and the proof has 27 hashes.</li>
+</ul>
+
+<h2>Get the command</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/log_check-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.15.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x log_check-x86_64-linux</code></pre>
+
+<h2>Check a real entry</h2>
+<p>Core's tests have a recorded answer of sum.golang.org for the module <code>rsc.io/quote</code> v1.5.2: the entry, its number, the hashes and the checkpoint.</p>
+<pre><code>curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.15.0/checkpoint/tests/vectors/gosumdb.json</code></pre>
+<p>Go's server does not hand out proof files, so these lines put the parts into <a href="https://c2sp.org/tlog-proof">the format</a> that the command reads. They need Python 3.</p>
+<pre><code>python3 - &lt;&lt;&#x27;END&#x27;
+import base64, json
+
+found = json.load(open(&quot;gosumdb.json&quot;, &quot;rb&quot;))
+text = f&quot;c2sp.org/tlog-proof@v1\nindex {found[&#x27;index&#x27;]}\n&quot;
+for one in found[&quot;path&quot;]:
+    text += base64.b64encode(bytes.fromhex(one)).decode() + &quot;\n&quot;
+text += &quot;\n&quot; + found[&quot;note&quot;]
+open(&quot;entry.tlog-proof&quot;, &quot;wb&quot;).write(text.encode())
+open(&quot;entry&quot;, &quot;wb&quot;).write(found[&quot;record&quot;].encode())
+END
+cat entry</code></pre>
+<p>The last line prints the entry. It is two lines, as in a <code>go.sum</code> file:</p>
+<pre><code>rsc.io/quote v1.5.2 h1:w5fcysjrx7yqtD/aO+QwRjYZOKnaM9Uh2b40tElTs3Y=
+rsc.io/quote v1.5.2/go.mod h1:LzX7hefJvL54yjefDEDHNONDjII0t9xZLPXsUe+TKr0=</code></pre>
+<p>Now check it. The three arguments are the log's key, the first line of its checkpoints and the text of the proof file. The key is the Ed25519 one <a href="https://github.com/golang/go/blob/master/src/cmd/go/internal/modfetch/key.go">in Go's source</a>.</p>
+<pre><code>KEY=sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8
+./log_check-x86_64-linux &quot;$KEY&quot; &quot;go.sum database tree&quot; &quot;$(cat entry.tlog-proof)&quot; &lt; entry
+echo $?</code></pre>
+<p>It prints only the exit code, <code>0</code>. Now change one digit of the hash in the entry:</p>
+<pre><code>sed &#x27;s/h1:w5/h1:w6/&#x27; entry |
+  ./log_check-x86_64-linux &quot;$KEY&quot; &quot;go.sum database tree&quot; &quot;$(cat entry.tlog-proof)&quot;
+echo $?</code></pre>
+<p>It prints:</p>
+<pre><code>The proof does not show that this entry is in the log.
+1</code></pre>
+<p>Every byte of the entry counts. Without the newline at its end it is another entry, and the exit code is 1 too.</p>
+
+<h2>Exit codes</h2>
+<ul>
+  <li><strong>0:</strong> the entry is in the log of the signed checkpoint, at the number in the proof file.</li>
+  <li><strong>1:</strong> the checkpoint is signed, but the proof does not show that.</li>
+  <li><strong>2:</strong> there are not three arguments.</li>
+  <li><strong>3:</strong> the entry could not be read, or it has 2^61 - 1 bytes or more.</li>
+  <li><strong>4:</strong> the first argument is not an Ed25519 key in the form that logs publish.</li>
+  <li><strong>5:</strong> the third argument is not a proof file, or is longer than 131071 bytes.</li>
+  <li><strong>6:</strong> the key did not sign the checkpoint, it is no checkpoint, or its first line is not your second argument.</li>
+</ul>
+<p>Every code but 0 comes with a message on standard error.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> the key signed the checkpoint, and all of the entry was read. Every list with the size and the root of that checkpoint has your entry at that number, or else there are two different strings with the same SHA-256.</li>
+  <li><strong>Exit code 1:</strong> the hashes do not lead to the root. An honest proof never gets this answer.</li>
+  <li><strong>The other codes</strong> each have their own promise, so a failed read is never reported as a missing entry.</li>
+</ul>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.15.0/examples/log_check">contract is on <code>main</code></a>.</p>
+
+<h2>What it cannot show</h2>
+<ul>
+  <li><strong>That everyone sees the same log.</strong> A dishonest log can sign one tree for you and another for somebody else, and both checks give 0. To notice, compare checkpoints with other people. The command checks the signature of your key and ignores all others, also those of witnesses.</li>
+  <li><strong>That the entry is true,</strong> or that the module is safe. It only shows that the log has it.</li>
+  <li><strong>That the checkpoint is new.</strong> The command does not look at its age.</li>
+  <li><strong>Whose key it is.</strong> Get the key from a place you trust, not from beside the proof file.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That signatures are hard to forge, and that nobody finds two strings with the same SHA-256, are assumptions.</li>
+  <li><strong>Timing.</strong> The proofs do not cover it.</li>
+  <li><strong>The system underneath.</strong> The proof takes Rattle's description of Linux as given.</li>
+  <li><strong>The Python and shell lines.</strong> They ran as printed here, and the proof does not cover them.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the program.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
