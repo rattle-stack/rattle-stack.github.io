@@ -256,7 +256,7 @@ pub ruleset default_tactic = (with_elements)</code></pre>
 <p>It prints:</p>
 <pre><code>let in: signature-agent.test
 signed too: method false, path false, query false</code></pre>
-<p>That signature covers only the host and the agent. The draft asks for no more. <strong>So whoever copies it can use it for every page of your site until it is too old.</strong> If <code>path</code> is false, do not let the request do more than read a public page. To refuse such requests, set <code>required</code> to <code>true</code> for the method, the path and the query. Then you also refuse bots that follow the draft.</p>
+<p>That signature covers only the host and the agent. The draft asks for no more. <strong>So whoever copies it can use it for every page of your site until it is too old.</strong> If <code>path</code> is false, do not let the request do more than read a public page. If <code>query</code> is false and the request has one, anybody may have added it. To refuse such requests, set <code>required</code> to <code>true</code> for the method, the path and the query. Then you also refuse bots that follow the draft.</p>
 <p>For your own requests, this Python script plays the bot. It signs with the <a href="https://cryptography.io/en/latest/hazmat/primitives/asymmetric/ed25519/">cryptography</a> package and not with our library. Save it as <code>sign.py</code>:</p>
 <pre><code># sign.py SECRET LABEL AGENT PARTS [CLAIMED]: write SECRET.json, and print the three headers of a signed request.
 import base64, hashlib, json, sys
@@ -342,14 +342,17 @@ signed too: method true, path true, query false</code></pre>
   <li>Refuse addresses inside your network. Look at the IP address that you really connect to, because a harmless name can point to <code>127.0.0.1</code>. The library does not look at this.</li>
   <li>Do not follow redirects, and take only an answer with status 200. The draft demands both.</li>
   <li>Limit the time, the size after unpacking, the number of keys, and how many fetches a sender can cause.</li>
-  <li>Keep the answer for a while, and a failure for a few minutes.</li>
+  <li>Keep the answer for a while, such as a day at most, and then fetch it again. A bot that lost a key takes it out of its directory, and you notice only then. Keep a failure for a few minutes.</li>
+  <li>Take only the media type <code>application/http-message-signatures-directory+json</code>, which the draft demands.</li>
+  <li>Keep the keys of each bot apart. In one table of all keys, each bot could pass as the others.</li>
   <li>Send no cookies or passwords with the fetch.</li>
 </ul>
 <p>Take <code>host</code> and <code>path</code> for the fetch from <code>claim</code>, and not from a parser of your own. Until <code>check</code> says yes, they are only what somebody wrote. Do not block a bot because of a bad request in its name.</p>
 <h3>2. Remember nonces</h3>
 <p>A nonce is a text that the sender uses only once. The library reads it but remembers nothing. Someone who copies a signed request can send it again for about five minutes, and it is let in each time. If that can do harm, refuse a request where <code>nonce</code> is <code>None</code>, and one whose nonce you have seen from the same agent. With the times in this program, keep each for 311 seconds. Store and compare it in one step, or two copies that arrive together both pass. The draft does not demand a nonce, so some bots may send none.</p>
 <h3>And pass in the right values</h3>
-<p>Take the path and the query as they came, before anything is decoded. For <code>authority</code>, accept only the names of your own site, in small letters and without the port 443. Otherwise a request that was signed for another site could be sent on to yours. If a header comes more than once, join its values with a comma and a space. Limit the length of the headers.</p>
+<p><strong>For <code>authority</code>, give the name of your own site, and not what the <code>Host</code> header says.</strong> Every site that a bot visits gets a signature for that site. If your server takes the host from the request, another site can send the bot's headers on to you with its own name in <code>Host</code>, and it is let in as the bot. If you have several names, look the header up in your list first. Write the name in small letters and without the port 443.</p>
+<p>Take the path and the query as they came, before anything is decoded. If a header comes more than once, join its values with a comma and a space. Limit the length of the headers.</p>
 
 <h2>What about the body?</h2>
 <p>The signature does not cover the body itself, but it can cover the header <code>Content-Digest</code>, which has a hash of the body. Require that header in the list of components and compare it with the body, as <a href="https://github.com/rattle-stack/core/tree/v0.20.0/examples/signed_request">this example</a> does with the library <a href="https://github.com/rattle-stack/core/tree/v0.20.0/digest">digest</a>.</p>
