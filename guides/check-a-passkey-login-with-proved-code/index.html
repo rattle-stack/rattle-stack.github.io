@@ -36,7 +36,7 @@
       <div class="wrap">
         <p class="kicker"><a href="../">Guides</a></p>
         <h1>How do I check a passkey login with proved code?</h1>
-        <p class="answer">Call <code>verify</code> from RattleStack Core's passkey library with the stored key, your site, the challenge that you sent and the stored count. It is proved to accept a login exactly if the signature, the challenge, the origin, the flags and the count are right by its written definition. The challenge, the lookup of the key and registration are up to your server. It has not been audited, so do not protect real secrets with it.</p>
+        <p class="answer">Call <code>verify</code> from RattleStack Core's passkey library with the stored key, your site, the challenge that you sent and the stored count. It is proved to accept a login exactly if the signature, the challenge, the origin, the flags and the count are right by its written definition. The challenge and the lookup of the key are up to your server. It has not been audited, so do not protect real secrets with it.</p>
       </div>
     </div>
     <div class="wrap prose">
@@ -116,6 +116,8 @@ pub ruleset default_tactic = (with_elements)</code></pre>
 <p>All arguments are bytes. If the browser sent base64url text, decode it first. <code>challenge</code> is the random bytes, before base64url. The client data has no limit in the library, so limit the size of a request.</p>
 
 <h2>The key, at registration</h2>
+<p>Core's <a href="https://github.com/rattle-stack/core/tree/v0.16.0/enroll">enroll</a> library checks a whole registration, by section 7.1 of the standard, and returns the key, the credential id and the sign count to store. Ask the browser for the attestation <code>none</code>, which is the default. Every other format is refused, and so are a few authenticators that attest for themselves. No signature is checked at registration, so only the first login shows that the user has the private key.</p>
+<p>If you check registrations with other code, you can read the key alone:</p>
 <p>A new passkey comes with its public key in a form called COSE. <code>decode_cose_key</code> reads two kinds: ES256 on P-256, which has 77 bytes, and EdDSA with Ed25519, which has 42. Every other kind, another order of the fields and extra bytes are refused. A P-256 key also has to be a point of the curve.</p>
 <p>Cut the key out of the authenticator data of the registration first. By <a href="https://www.w3.org/TR/webauthn-3/#sctn-attested-credential-data">section 6.5.1</a>, bytes 53 and 54, counted from 0, are the length of the credential id, with the high byte first. The id starts at byte 55, and the key follows it. The browser's <code>getPublicKey()</code> gives another form, which is refused.</p>
 <p>This step reads a key. It does not check the registration that the key came in.</p>
@@ -141,7 +143,7 @@ pub ruleset default_tactic = (with_elements)</code></pre>
   <li><strong>A fresh challenge, used once.</strong> Make at least 16 random bytes for every login, and keep them on the server. Delete them when an answer comes, right or wrong, and let them expire. If you accept a challenge twice, an old login can be sent again. The function above checks only the length.</li>
   <li><strong>The right key.</strong> Look up the passkey by the credential id in the answer. See that it belongs to the user who logs in, and that <code>userHandle</code>, if there is one, names that user. Without a user name to start from, <code>userHandle</code> has to be there. If you sent a list of allowed passkeys, the id has to be in it.</li>
   <li><strong>Storing the count.</strong> After a login, store the new <code>sign_count</code> and <code>backed_up</code>. Two logins at the same time can both pass against the same stored count, so read and store it in one transaction.</li>
-  <li><strong>Registration.</strong> Section 7.1 of the standard has its own list of checks, such as that the credential id is not taken yet. The library does none of them.</li>
+  <li><strong>Registration.</strong> Section 7.1 of the standard has its own list of checks, such as that the credential id is not taken yet. The passkey library does none of them. <a href="https://github.com/rattle-stack/core/tree/v0.16.0/enroll">enroll</a> does most, and its page lists those that stay with your server.</li>
   <li><strong>Extensions,</strong> if you use any, and a change of <code>backup_eligible</code>, which should never happen.</li>
   <li><strong>The rest of the login:</strong> TLS, the session that follows, and a limit on how often someone can try.</li>
 </ul>

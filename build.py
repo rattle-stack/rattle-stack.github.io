@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All fifty-seven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All fifty-eight libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -246,8 +246,8 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has thirty-four: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, the key sets and signed tokens that go with them, stored password strings, passkey logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
+        answer=("RattleStack Core has thirty-five: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, the key sets and signed tokens that go with them, stored password strings, passkey registrations and logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
@@ -261,7 +261,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Turn a password into a key or a stored hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/argon2">argon2</a>, Argon2id from RFC 9106, or <a href="{CORE}/tree/v{CORE_VERSION}/scrypt">scrypt</a>, from RFC 7914, with PBKDF2-HMAC-SHA-256.</li>
   <li><strong>Store and check a login password:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/phc">phc</a>, the <code>$argon2id$</code> strings that the Argon2 reference program writes. It refuses a string that costs more than your limits.</li>
   <li><strong>Check a JSON Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/jwt">jwt</a>, for HS256, Ed25519 and ES256. It checks the signature, the header, the dates, the issuer and the audience. <a href="{CORE}/tree/v{CORE_VERSION}/jws">jws</a> makes tokens and checks signatures alone, and <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the public key in a login server's key set. <a href="../check-a-json-web-token-with-proved-code/">A guide</a> has a small program.</li>
-  <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
+  <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a>, from RFC 9180. You bring fresh random bytes for every message.</li>
   <li><strong>Lock a file with a passphrase:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/agepass">agepass</a>, for the age format. What it writes is proved to open again with the same passphrase. Two finished commands <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_passphrase_encrypt">lock</a> and <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_passphrase_decrypt">open</a> files.</li>
@@ -288,7 +288,7 @@ rattle-stack check --dry-run''')}
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig and sshsig, whose signers check their own public signature, and the parser of age identities, whose steps depend on the key. It also leaves out argon2id and scrypt themselves, and phc and agepass, which call them. Argon2id and scrypt read memory at places that depend on the password by design. Nothing in checkpoint, p256, mldsa or passkey is secret, so they are not in the test. For mlkem and xwing it varies the random bytes and not the seed, because the public matrix is made from the seed and reading it takes a time that depends on it. Of jws it covers HS256, and jwt hands its key straight to jws. Hex, Base32 and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig and sshsig, whose signers check their own public signature, and the parser of age identities, whose steps depend on the key. It also leaves out argon2id and scrypt themselves, and phc and agepass, which call them. Argon2id and scrypt read memory at places that depend on the password by design. Nothing in checkpoint, p256, mldsa, passkey or enroll is secret, so they are not in the test. For mlkem and xwing it varies the random bytes and not the seed, because the public matrix is made from the seed and reading it takes a time that depends on it. Of jws it covers HS256, and jwt hands its key straight to jws. Hex, Base32 and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions. The one exception is shamir: its theorem is about secrecy, if the random bytes are good.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
@@ -505,7 +505,7 @@ refused""")}
         summary="What a server has to check in a passkey login, a short function in Rattle that does it, and the steps that stay with the server.",
         answer=("Call <code>verify</code> from RattleStack Core's passkey library with the stored key, your site, the challenge that you sent and the "
                 "stored count. It is proved to accept a login exactly if the signature, the challenge, the origin, the flags and the count are right "
-                "by its written definition. The challenge, the lookup of the key and registration are up to your server. It has not been audited, so "
+                "by its written definition. The challenge and the lookup of the key are up to your server. It has not been audited, so "
                 "do not protect real secrets with it."),
         body=f"""<h2>What has to be checked</h2>
 <p>For a login, your server sends a random challenge. The browser returns an id that names the passkey, and three pieces of data: the client data, the authenticator data and a signature over both. The rules are in section 7.2 of <a href="https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion">Web Authentication Level 3</a>, a W3C Recommendation.</p>
@@ -583,6 +583,8 @@ pub ruleset default_tactic = (with_elements)""")}
 <p>All arguments are bytes. If the browser sent base64url text, decode it first. <code>challenge</code> is the random bytes, before base64url. The client data has no limit in the library, so limit the size of a request.</p>
 
 <h2>The key, at registration</h2>
+<p>Core's <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> library checks a whole registration, by section 7.1 of the standard, and returns the key, the credential id and the sign count to store. Ask the browser for the attestation <code>none</code>, which is the default. Every other format is refused, and so are a few authenticators that attest for themselves. No signature is checked at registration, so only the first login shows that the user has the private key.</p>
+<p>If you check registrations with other code, you can read the key alone:</p>
 <p>A new passkey comes with its public key in a form called COSE. <code>decode_cose_key</code> reads two kinds: ES256 on P-256, which has 77 bytes, and EdDSA with Ed25519, which has 42. Every other kind, another order of the fields and extra bytes are refused. A P-256 key also has to be a point of the curve.</p>
 <p>Cut the key out of the authenticator data of the registration first. By <a href="https://www.w3.org/TR/webauthn-3/#sctn-attested-credential-data">section 6.5.1</a>, bytes 53 and 54, counted from 0, are the length of the credential id, with the high byte first. The id starts at byte 55, and the key follows it. The browser's <code>getPublicKey()</code> gives another form, which is refused.</p>
 <p>This step reads a key. It does not check the registration that the key came in.</p>
@@ -608,7 +610,7 @@ pub ruleset default_tactic = (with_elements)""")}
   <li><strong>A fresh challenge, used once.</strong> Make at least 16 random bytes for every login, and keep them on the server. Delete them when an answer comes, right or wrong, and let them expire. If you accept a challenge twice, an old login can be sent again. The function above checks only the length.</li>
   <li><strong>The right key.</strong> Look up the passkey by the credential id in the answer. See that it belongs to the user who logs in, and that <code>userHandle</code>, if there is one, names that user. Without a user name to start from, <code>userHandle</code> has to be there. If you sent a list of allowed passkeys, the id has to be in it.</li>
   <li><strong>Storing the count.</strong> After a login, store the new <code>sign_count</code> and <code>backed_up</code>. Two logins at the same time can both pass against the same stored count, so read and store it in one transaction.</li>
-  <li><strong>Registration.</strong> Section 7.1 of the standard has its own list of checks, such as that the credential id is not taken yet. The library does none of them.</li>
+  <li><strong>Registration.</strong> Section 7.1 of the standard has its own list of checks, such as that the credential id is not taken yet. The passkey library does none of them. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> does most, and its page lists those that stay with your server.</li>
   <li><strong>Extensions,</strong> if you use any, and a change of <code>backup_eligible</code>, which should never happen.</li>
   <li><strong>The rest of the login:</strong> TLS, the session that follows, and a limit on how often someone can try.</li>
 </ul>
@@ -1296,7 +1298,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): fifty-seven libraries built with their proofs",
+              f"- [Core]({CORE}): fifty-eight libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
