@@ -46,7 +46,7 @@
 curl -fLO https://github.com/rattle-stack/core/releases/download/v0.18.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_encrypt-x86_64-linux</code></pre>
-<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.20.0/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.21.0/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
 
 <h2>Try it</h2>
 <p>This makes a key with <a href="https://age-encryption.org">age</a>, encrypts a file with the proved program, and opens it with age.</p>
@@ -62,7 +62,7 @@ age -d -i key.txt hello.age</code></pre>
   <li><strong>The recipient can open it,</strong> by the same definition that age_decrypt is proved against. This has one condition, which the contract names: that X25519 gives both sides the same secret. That is a fact about the curve, and it is not proved here.</li>
   <li><strong>No panics.</strong></li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.20.0/examples/age_encrypt">contract is on <code>main</code></a>. A program that used some of the random bytes twice would still pass a test that encrypts and decrypts. It does not meet this contract.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.21.0/examples/age_encrypt">contract is on <code>main</code></a>. A program that used some of the random bytes twice would still pass a test that encrypts and decrypts. It does not meet this contract.</p>
 
 <h2>What is not proved</h2>
 <ul>

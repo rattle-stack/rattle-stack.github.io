@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I encrypt a Web Push message and make its VAPID header? · RattleStack</title>
+  <meta name="description" content="What a server needs to send a browser notification: the encrypted body, the signed token, the headers, and a small proved program.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/send-a-web-push-message-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I encrypt a Web Push message and make its VAPID header? · RattleStack">
+  <meta property="og:description" content="What a server needs to send a browser notification: the encrypted body, the signed token, the headers, and a small proved program.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/send-a-web-push-message-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I encrypt a Web Push message and make its VAPID header?</h1>
+        <p class="answer">A push message needs two things from your server: a body that is encrypted with the browser's public key (RFC 8291), and an <code>Authorization: vapid</code> header with a token that you signed (RFC 8292). Send both with a <code>TTL</code> header in a POST request to the address that the browser gave you. The program below makes them with <code>webpush</code> from RattleStack Core. It is proved that the browser gets exactly your text. Your server brings fresh random bytes for each message and sends the request.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>What the browser gives you</h2>
+<p>A page subscribes with your public key as the <code>applicationServerKey</code>. Then it sends three values to your server:</p>
+<ul>
+  <li><strong><code>endpoint</code></strong>, an address at the browser's push service. You will send your messages there.</li>
+  <li><strong><code>p256dh</code></strong>, the browser's public key for this subscription: 65 bytes, in base64url.</li>
+  <li><strong><code>auth</code></strong>, 16 secret bytes, in base64url.</li>
+</ul>
+<p>Keep them secret. Whoever has <code>p256dh</code> and <code>auth</code> can make messages that this browser opens.</p>
+
+<h2>What you send</h2>
+<pre><code>POST /p/abc HTTP/1.1
+Host: push.example.net
+Authorization: vapid t=TOKEN, k=YOUR-PUBLIC-KEY
+Content-Encoding: aes128gcm
+TTL: 86400
+
+THE ENCRYPTED BODY</code></pre>
+<ul>
+  <li><strong>The body</strong> is encrypted for the browser. The push service sees its length and not its text.</li>
+  <li><strong>The token</strong> says which server sends, and how to reach you. It names the push service as its audience and ends after at most 24 hours. You can use it again for all browsers at the same push service.</li>
+  <li><strong><code>TTL</code></strong> says for how many seconds the push service should keep the message. Without it the answer is an error 400, by <a href="https://www.rfc-editor.org/rfc/rfc8030#section-5.2">RFC 8030</a>.</li>
+</ul>
+<p>The answer 201 means that the push service took the message. 404 means that the subscription is gone, so delete it.</p>
+
+<h2>The program</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library <code>webpush</code> is in Core from version 0.21.0. This function makes both values for a text of at most 512 bytes:</p>
+<pre><code>use stack_p256sign::public_key;
+use stack_webpush::{Fresh, Subscription, check, open, origin, seal, vapid};
+
+ghost { from Rattle.stack_p256sign.specs.Defs use public_key as public_key_of };
+ghost { from Rattle.stack_webpush.specs.Defs use authorization, claims_of, opened, origin_of, point };
+ghost { from native.List use take };
+
+/// What a browser gave to the site, and the site stored.
+#[derive(Clone, Copy)]
+struct Browser&lt;&#x27;a&gt; {
+    endpoint: &amp;&#x27;a [u8],
+    public_key: &amp;&#x27;a [u8; 65],
+    auth_secret: &amp;&#x27;a [u8; 16],
+}
+
+/// The field `Authorization` and the body of a request to the push service, for a text of at most 512 bytes. The results
+/// are their lengths. The token is good for twelve hours from `now`.
+fn message(
+    secret: &amp;[u8; 32], contact: &amp;[u8], browser: &amp;Browser&lt;&#x27;_&gt;, fresh: Fresh, text: &amp;[u8], now: u64, field: &amp;mut [u8],
+    body: &amp;mut [u8],
+) -&gt; Option&lt;(usize, usize)&gt;
+    ensures readable {
+        (n m : ℕ) → result ≡ Some (n, m)
+            → (ua_private ua : List ℕ) → public_key_of ua_private ≡ Some ua → browser.now.public_key.now ≡ point ua
+            → opened ua_private browser.now.auth_secret.now (take m body.new) ≡ Some text.now
+    }
+    ensures even { (n m : ℕ) → result ≡ Some (n, m) → m ≡ 615 }
+    ensures signed {
+        (n m : ℕ) → result ≡ Some (n, m)
+            → (expires : ℕ) × (now &lt; expires) × (expires ≤ now + 86400)
+                × (authorization secret.now (claims_of (origin_of browser.now.endpoint.now) expires contact.now)
+                    ≡ Some (take n field.new))
+    }
+{
+    if text.len() &gt; 512 {
+        return None;
+    }
+    let expires = now.saturating_add(43200);
+    let Ok(n) = vapid(secret, browser.endpoint, contact, now, expires, field) else { return None; };
+    let to = Subscription { public_key: browser.public_key, auth_secret: browser.auth_secret };
+    let Ok(m) = seal(&amp;to, fresh, text, 512 - text.len(), body) else { return None; };
+    Some((n, m))
+}</code></pre>
+<p><a href="https://github.com/rattle-stack/core/tree/v0.21.0/examples/push_message">The whole example</a> also plays the push service and the browser, and checks that another key, another address and an old token are refused.</p>
+
+<h2>What the proof says</h2>
+<ul>
+  <li><strong><code>readable</code>:</strong> the browser whose key and <code>auth</code> you used gets exactly this text.</li>
+  <li><strong><code>even</code>:</strong> every body has 615 bytes, so the length says nothing about the text.</li>
+  <li><strong><code>signed</code>:</strong> the header is the one that RFC 8292 describes, for the push service of this address, and the token ends within 24 hours.</li>
+</ul>
+<p>In the library itself it is also proved that a push service which follows the definition accepts the token until it ends.</p>
+
+<h2>What is left to you</h2>
+<ul>
+  <li><strong>Random bytes.</strong> Take 32 bytes for the secret and 16 for the salt from your operating system, new for every message. If you use them twice, someone who sees both bodies learns how the texts differ.</li>
+  <li><strong>The address comes from a stranger.</strong> Anybody can send your server a subscription with any <code>endpoint</code>. Compare its host with a list of the push services that you know, or your server can be made to send requests into your own network. <code>https://127.1/</code> is such an address too.</li>
+  <li><strong>Seconds.</strong> The time is in seconds since 1970. In JavaScript, <code>Date.now()</code> gives milliseconds.</li>
+  <li><strong>A contact.</strong> Give a <code>mailto:</code> or <code>https:</code> address. The RFC lets you leave it out, but <a href="https://mozilla-services.github.io/autopush-rs/http.html">Mozilla's push service</a> says that there must be one.</li>
+  <li><strong>One key for tokens, and nothing else.</strong> Keep it. With a new one, browsers have to subscribe again.</li>
+  <li><strong>Short texts.</strong> A body has at most 4096 bytes. That is 3993 bytes for the text and the padding.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>That the encryption is hard to break.</strong> That is an assumption about P-256, HKDF and AES-GCM.</li>
+  <li><strong>Timing.</strong> The proofs cover the output only.</li>
+  <li><strong>That real push services take it.</strong> We checked the library against the examples of the three standards and against OpenSSL, and sent nothing to a real service.</li>
+</ul>
+<p>No independent review. Rattle is a research toolchain, and nobody has audited the library. <strong>Do not protect real secrets with it.</strong></p>
+
+<h2>How do I send one without Rattle?</h2>
+<p>Use <a href="https://github.com/web-push-libs/web-push">web-push</a> for Node.js or <a href="https://github.com/web-push-libs/pywebpush">pywebpush</a> for Python. Both were still being changed in December 2026.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

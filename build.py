@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.17.0"
-CORE_VERSION = "0.20.0"
+CORE_VERSION = "0.21.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.20.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All sixty-eight libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All seventy-two libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -246,7 +246,7 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has forty-four: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC and HKDF with SHA-256, SHA-384 and SHA-512, SipHash, tag comparison, ChaCha20, "
+        answer=("RattleStack Core has forty-eight: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC and HKDF with SHA-256, SHA-384 and SHA-512, SipHash, tag comparison, ChaCha20, "
                 "Poly1305, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, PASETO tokens, webhook signatures, HTTP message signatures, Web Bot Auth, HTTP body digests, signed COSE messages, the key sets and signed tokens that go with them, stored password strings, passkey registrations and logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
@@ -254,7 +254,10 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It accepts exactly the right tag and leaves a refused message unchanged. For a format that asks for AES-GCM there is <a href="{CORE}/tree/v{CORE_VERSION}/aesgcm">aesgcm</a>. It computes AES without tables, which makes it slower. <a href="../encrypt-with-aes-gcm-in-proved-code/">A guide</a> has two small programs and says how to choose the nonce.</li>
   <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="{CORE}/tree/v{CORE_VERSION}/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
-  <li><strong>Check an ECDSA signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/p256">p256</a>, for the curve P-256, from FIPS 186-5. It does not sign.</li>
+  <li><strong>Check an ECDSA signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/p256">p256</a>, for the curve P-256, from FIPS 186-5.</li>
+  <li><strong>Make an ECDSA signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/p256sign">p256sign</a>, for the same curve, as ES256 tokens need it. It is proved that p256 accepts every signature that it makes. Use a secret for nothing else.</li>
+  <li><strong>Agree on a secret with P-256:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/p256dh">p256dh</a>, for protocols that ask for this curve. It is proved that both sides get the same secret. Put it through hkdf before you use it as a key.</li>
+  <li><strong>Send a browser notification:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/webpush">webpush</a>, the encrypted message of RFC 8291 and the signed token of RFC 8292. <a href="../send-a-web-push-message-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a post-quantum signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/mldsa">mldsa</a>, all three sizes of ML-DSA from FIPS 204. It does not sign. <a href="../check-a-post-quantum-signature-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Agree on a secret that a quantum computer should not find:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/xwing">xwing</a> runs X25519 and ML-KEM-768 together. It follows version 11 of an Internet-Draft that may still change. <a href="{CORE}/tree/v{CORE_VERSION}/mlkem">mlkem</a> is ML-KEM-768 alone, from FIPS 203. You bring fresh random bytes for both. <a href="../agree-on-a-post-quantum-secret-with-proved-code/">A guide</a> has the three steps.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
@@ -998,6 +1001,113 @@ signed too: method true, path true, query false""")}
   <li><strong>A library for TypeScript and Rust:</strong> <a href="https://github.com/cloudflare/web-bot-auth">web-bot-auth</a> from Cloudflare. <a href="https://developers.google.com/crawling/docs/crawlers-fetchers/web-bot-auth">Google's page</a> links to it for example programs. Its last changes were from 20 December 2026 when we looked. It says that it has not been audited either. We have not run it. The two jobs for your server stay the same.</li>
 </ul>
 <p>A request without a signature is not always a fake. Google says that not every request is signed, and that you should go on checking IP addresses, reverse DNS and user agents as well.</p>""",
+    ),
+    dict(
+        slug="send-a-web-push-message-with-proved-code",
+        question="How do I encrypt a Web Push message and make its VAPID header?",
+        summary="What a server needs to send a browser notification: the encrypted body, the signed token, the headers, and a small proved program.",
+        answer=("A push message needs two things from your server: a body that is encrypted with the browser's public key (RFC 8291), and an "
+                "<code>Authorization: vapid</code> header with a token that you signed (RFC 8292). Send both with a <code>TTL</code> header in a POST request to the address that the browser gave you. "
+                "The program below makes them with <code>webpush</code> from RattleStack Core. It is proved that the browser gets exactly your text. Your server brings fresh random bytes for each message and sends the request."),
+        body=f"""<h2>What the browser gives you</h2>
+<p>A page subscribes with your public key as the <code>applicationServerKey</code>. Then it sends three values to your server:</p>
+<ul>
+  <li><strong><code>endpoint</code></strong>, an address at the browser's push service. You will send your messages there.</li>
+  <li><strong><code>p256dh</code></strong>, the browser's public key for this subscription: 65 bytes, in base64url.</li>
+  <li><strong><code>auth</code></strong>, 16 secret bytes, in base64url.</li>
+</ul>
+<p>Keep them secret. Whoever has <code>p256dh</code> and <code>auth</code> can make messages that this browser opens.</p>
+
+<h2>What you send</h2>
+{code("""POST /p/abc HTTP/1.1
+Host: push.example.net
+Authorization: vapid t=TOKEN, k=YOUR-PUBLIC-KEY
+Content-Encoding: aes128gcm
+TTL: 86400
+
+THE ENCRYPTED BODY""")}
+<ul>
+  <li><strong>The body</strong> is encrypted for the browser. The push service sees its length and not its text.</li>
+  <li><strong>The token</strong> says which server sends, and how to reach you. It names the push service as its audience and ends after at most 24 hours. You can use it again for all browsers at the same push service.</li>
+  <li><strong><code>TTL</code></strong> says for how many seconds the push service should keep the message. Without it the answer is an error 400, by <a href="https://www.rfc-editor.org/rfc/rfc8030#section-5.2">RFC 8030</a>.</li>
+</ul>
+<p>The answer 201 means that the push service took the message. 404 means that the subscription is gone, so delete it.</p>
+
+<h2>The program</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library <code>webpush</code> is in Core from version 0.21.0. This function makes both values for a text of at most 512 bytes:</p>
+{code("""use stack_p256sign::public_key;
+use stack_webpush::{Fresh, Subscription, check, open, origin, seal, vapid};
+
+ghost { from Rattle.stack_p256sign.specs.Defs use public_key as public_key_of };
+ghost { from Rattle.stack_webpush.specs.Defs use authorization, claims_of, opened, origin_of, point };
+ghost { from native.List use take };
+
+/// What a browser gave to the site, and the site stored.
+#[derive(Clone, Copy)]
+struct Browser<'a> {
+    endpoint: &'a [u8],
+    public_key: &'a [u8; 65],
+    auth_secret: &'a [u8; 16],
+}
+
+/// The field `Authorization` and the body of a request to the push service, for a text of at most 512 bytes. The results
+/// are their lengths. The token is good for twelve hours from `now`.
+fn message(
+    secret: &[u8; 32], contact: &[u8], browser: &Browser<'_>, fresh: Fresh, text: &[u8], now: u64, field: &mut [u8],
+    body: &mut [u8],
+) -> Option<(usize, usize)>
+    ensures readable {
+        (n m : ℕ) → result ≡ Some (n, m)
+            → (ua_private ua : List ℕ) → public_key_of ua_private ≡ Some ua → browser.now.public_key.now ≡ point ua
+            → opened ua_private browser.now.auth_secret.now (take m body.new) ≡ Some text.now
+    }
+    ensures even { (n m : ℕ) → result ≡ Some (n, m) → m ≡ 615 }
+    ensures signed {
+        (n m : ℕ) → result ≡ Some (n, m)
+            → (expires : ℕ) × (now < expires) × (expires ≤ now + 86400)
+                × (authorization secret.now (claims_of (origin_of browser.now.endpoint.now) expires contact.now)
+                    ≡ Some (take n field.new))
+    }
+{
+    if text.len() > 512 {
+        return None;
+    }
+    let expires = now.saturating_add(43200);
+    let Ok(n) = vapid(secret, browser.endpoint, contact, now, expires, field) else { return None; };
+    let to = Subscription { public_key: browser.public_key, auth_secret: browser.auth_secret };
+    let Ok(m) = seal(&to, fresh, text, 512 - text.len(), body) else { return None; };
+    Some((n, m))
+}""")}
+<p><a href="{CORE}/tree/v0.21.0/examples/push_message">The whole example</a> also plays the push service and the browser, and checks that another key, another address and an old token are refused.</p>
+
+<h2>What the proof says</h2>
+<ul>
+  <li><strong><code>readable</code>:</strong> the browser whose key and <code>auth</code> you used gets exactly this text.</li>
+  <li><strong><code>even</code>:</strong> every body has 615 bytes, so the length says nothing about the text.</li>
+  <li><strong><code>signed</code>:</strong> the header is the one that RFC 8292 describes, for the push service of this address, and the token ends within 24 hours.</li>
+</ul>
+<p>In the library itself it is also proved that a push service which follows the definition accepts the token until it ends.</p>
+
+<h2>What is left to you</h2>
+<ul>
+  <li><strong>Random bytes.</strong> Take 32 bytes for the secret and 16 for the salt from your operating system, new for every message. If you use them twice, someone who sees both bodies learns how the texts differ.</li>
+  <li><strong>The address comes from a stranger.</strong> Anybody can send your server a subscription with any <code>endpoint</code>. Compare its host with a list of the push services that you know, or your server can be made to send requests into your own network. <code>https://127.1/</code> is such an address too.</li>
+  <li><strong>Seconds.</strong> The time is in seconds since 1970. In JavaScript, <code>Date.now()</code> gives milliseconds.</li>
+  <li><strong>A contact.</strong> Give a <code>mailto:</code> or <code>https:</code> address. The RFC lets you leave it out, but <a href="https://mozilla-services.github.io/autopush-rs/http.html">Mozilla's push service</a> says that there must be one.</li>
+  <li><strong>One key for tokens, and nothing else.</strong> Keep it. With a new one, browsers have to subscribe again.</li>
+  <li><strong>Short texts.</strong> A body has at most 4096 bytes. That is 3993 bytes for the text and the padding.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>That the encryption is hard to break.</strong> That is an assumption about P-256, HKDF and AES-GCM.</li>
+  <li><strong>Timing.</strong> The proofs cover the output only.</li>
+  <li><strong>That real push services take it.</strong> We checked the library against the examples of the three standards and against OpenSSL, and sent nothing to a real service.</li>
+</ul>
+<p>No independent review. Rattle is a research toolchain, and nobody has audited the library. <strong>Do not protect real secrets with it.</strong></p>
+
+<h2>How do I send one without Rattle?</h2>
+<p>Use <a href="https://github.com/web-push-libs/web-push">web-push</a> for Node.js or <a href="https://github.com/web-push-libs/pywebpush">pywebpush</a> for Python. Both were still being changed in December 2026.</p>""",
     ),
     dict(
         slug="encrypt-with-aes-gcm-in-proved-code",
@@ -2301,7 +2411,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): sixty-eight libraries built with their proofs",
+              f"- [Core]({CORE}): seventy-two libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
