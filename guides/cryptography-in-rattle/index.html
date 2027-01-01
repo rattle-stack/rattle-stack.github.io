@@ -36,21 +36,24 @@
       <div class="wrap">
         <p class="kicker"><a href="../">Guides</a></p>
         <h1>Which cryptography libraries exist for Rattle?</h1>
-        <p class="answer">RattleStack Core has sixteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, Poly1305, ChaCha20-Poly1305, X25519, Ed25519, minisign signature files and the X25519 part of the age file format. Each is proved to return what its standard defines. None has been audited, so do not protect real secrets with them.</p>
+        <p class="answer">RattleStack Core has nineteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, Poly1305, ChaCha20-Poly1305, X25519, Ed25519, minisign signature files, the X25519 part of the age file format, scrypt with PBKDF2, Merkle tree proofs and Shamir's secret sharing. Each is proved to return what its written definition says. None has been audited, so do not protect real secrets with them.</p>
       </div>
     </div>
     <div class="wrap prose">
 <h2>Pick one</h2>
 <ul>
-  <li><strong>Encrypt a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It accepts exactly the right tag and leaves a refused message unchanged.</li>
-  <li><strong>Agree on a secret:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="https://github.com/rattle-stack/core/tree/v0.10.0/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
-  <li><strong>Sign a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
-  <li><strong>Derive keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/hkdf">hkdf</a>, from RFC 5869.</li>
-  <li><strong>Hash:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/sha256">sha256</a> or <a href="https://github.com/rattle-stack/core/tree/v0.10.0/sha512">sha512</a>, from FIPS 180-4, <a href="https://github.com/rattle-stack/core/tree/v0.10.0/sha3">sha3</a>, from FIPS 202, or <a href="https://github.com/rattle-stack/core/tree/v0.10.0/blake2b">blake2b</a> and <a href="https://github.com/rattle-stack/core/tree/v0.10.0/blake2s">blake2s</a>, from RFC 7693.</li>
-  <li><strong>Check or sign a download:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/minisig">minisig</a>, for minisign keys and signature files. Guides show the finished commands that <a href="../check-a-signed-download-with-proved-code/">check</a> and <a href="../sign-a-file-with-proved-code/">sign</a>.</li>
-  <li><strong>Open or write an age file:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/age">age</a>. Guides show the finished commands that <a href="../decrypt-an-age-file-with-proved-code/">decrypt</a> and <a href="../encrypt-a-file-with-proved-code/">encrypt</a>.</li>
-  <li><strong>Authenticate without encrypting:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="https://github.com/rattle-stack/core/tree/v0.10.0/tagcmp">tagcmp</a>.</li>
-  <li><strong>Protect a hash table from chosen keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.10.0/siphash">siphash</a>.</li>
+  <li><strong>Encrypt a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It accepts exactly the right tag and leaves a refused message unchanged.</li>
+  <li><strong>Agree on a secret:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="https://github.com/rattle-stack/core/tree/v0.11.0/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
+  <li><strong>Sign a message:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
+  <li><strong>Derive keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/hkdf">hkdf</a>, from RFC 5869.</li>
+  <li><strong>Turn a password into a key:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/scrypt">scrypt</a>, from RFC 7914. It has PBKDF2-HMAC-SHA-256 too.</li>
+  <li><strong>Split a key among people:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/shamir">shamir</a>. Any k shares give it back. <a href="../split-a-secret-with-proved-code/">A guide</a> says what is proved about fewer.</li>
+  <li><strong>Check a public log:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/merkle">merkle</a>, for the trees of RFC 9162 that Certificate Transparency uses.</li>
+  <li><strong>Hash:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/sha256">sha256</a> or <a href="https://github.com/rattle-stack/core/tree/v0.11.0/sha512">sha512</a>, from FIPS 180-4, <a href="https://github.com/rattle-stack/core/tree/v0.11.0/sha3">sha3</a>, from FIPS 202, or <a href="https://github.com/rattle-stack/core/tree/v0.11.0/blake2b">blake2b</a> and <a href="https://github.com/rattle-stack/core/tree/v0.11.0/blake2s">blake2s</a>, from RFC 7693.</li>
+  <li><strong>Check or sign a download:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/minisig">minisig</a>, for minisign keys and signature files. Guides show the finished commands that <a href="../check-a-signed-download-with-proved-code/">check</a> and <a href="../sign-a-file-with-proved-code/">sign</a>.</li>
+  <li><strong>Open or write an age file:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/age">age</a>. Guides show the finished commands that <a href="../decrypt-an-age-file-with-proved-code/">decrypt</a> and <a href="../encrypt-a-file-with-proved-code/">encrypt</a>.</li>
+  <li><strong>Authenticate without encrypting:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="https://github.com/rattle-stack/core/tree/v0.11.0/tagcmp">tagcmp</a>.</li>
+  <li><strong>Protect a hash table from chosen keys:</strong> <a href="https://github.com/rattle-stack/core/tree/v0.11.0/siphash">siphash</a>.</li>
 </ul>
 
 <h2>Try it</h2>
@@ -66,8 +69,8 @@ rattle-stack check --dry-run</code></pre>
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="https://github.com/rattle-stack/core/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, whose signer checks its own public signature, and the parser of age identities, whose steps depend on the key. Hex and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
-  <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="https://github.com/rattle-stack/core/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, whose signer checks its own public signature, and the parser of age identities, whose steps depend on the key. It also leaves out scrypt itself, which reads memory at places that depend on the password by design. Hex and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
+  <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions. The one exception is shamir: its theorem is about secrecy, if the random bytes are good.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>
     </div>

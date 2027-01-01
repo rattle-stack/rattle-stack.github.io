@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.11.0"
-CORE_VERSION = "0.10.0"
+CORE_VERSION = "0.11.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.10.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -246,8 +246,8 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has sixteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, minisign signature files and the X25519 part of the age file format. Each is proved to return what its standard defines. None has been audited, "
+        answer=("RattleStack Core has nineteen: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, minisign signature files, the X25519 part of the age file format, scrypt with PBKDF2, Merkle tree proofs and Shamir's secret sharing. Each is proved to return what its written definition says. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
@@ -255,6 +255,9 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="{CORE}/tree/v{CORE_VERSION}/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
+  <li><strong>Turn a password into a key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/scrypt">scrypt</a>, from RFC 7914. It has PBKDF2-HMAC-SHA-256 too.</li>
+  <li><strong>Split a key among people:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/shamir">shamir</a>. Any k shares give it back. <a href="../split-a-secret-with-proved-code/">A guide</a> says what is proved about fewer.</li>
+  <li><strong>Check a public log:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/merkle">merkle</a>, for the trees of RFC 9162 that Certificate Transparency uses.</li>
   <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2b">blake2b</a> and <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
   <li><strong>Check or sign a download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. Guides show the finished commands that <a href="../check-a-signed-download-with-proved-code/">check</a> and <a href="../sign-a-file-with-proved-code/">sign</a>.</li>
   <li><strong>Open or write an age file:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/age">age</a>. Guides show the finished commands that <a href="../decrypt-an-age-file-with-proved-code/">decrypt</a> and <a href="../encrypt-a-file-with-proved-code/">encrypt</a>.</li>
@@ -275,10 +278,45 @@ rattle-stack check --dry-run''')}
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, whose signer checks its own public signature, and the parser of age identities, whose steps depend on the key. Hex and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
-  <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, whose signer checks its own public signature, and the parser of age identities, whose steps depend on the key. It also leaves out scrypt itself, which reads memory at places that depend on the password by design. Hex and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
+  <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions. The one exception is shamir: its theorem is about secrecy, if the random bytes are good.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
+    ),
+    dict(
+        slug="split-a-secret-with-proved-code",
+        question="Can a proof show that secret sharing keeps the secret?",
+        summary="Shamir's secret sharing in Rattle: any k shares give the secret back, and fewer fit every possible secret equally well.",
+        answer=("Yes, if the random bytes are good. Core's shamir library is proved for every k: any k shares give the secret back, and with fewer, "
+                "every possible secret fits the shares, each with exactly one choice of the random bytes. The library has not been audited."),
+        body=f"""<h2>Split and join</h2>
+<p>Shamir's method hides each byte of the secret as the value at 0 of a random polynomial. A share is the value at another point. This splits a 16-byte secret so that any 3 shares are enough:</p>
+{code("""use stack_shamir::{combine, share};
+
+// random holds (3 - 1) * 16 = 32 fresh random bytes, used for this secret only.
+let ok = share(&secret, &random, 3, 1, &mut first);
+let ok = share(&secret, &random, 3, 2, &mut second);
+let ok = share(&secret, &random, 3, 7, &mut third);
+
+// The points, and the shares one after the other.
+let ok = combine(&[1, 2, 7], &rows, &mut secret_again);""")}
+<p>HashiCorp Vault stores the same bytes, with the point at the end of each share.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Enough shares work.</strong> For every threshold k and every secret, any k or more shares from different points give the secret back.</li>
+  <li><strong>Fewer say nothing.</strong> Take any k - 1 points and any bytes as the shares there. For every secret of that length, exactly one list of random bytes gives those shares. So whoever holds k - 1 shares can't rule out a single secret.</li>
+</ul>
+<p>Most proofs about cryptography show that code follows a standard. This one is about secrecy, and it holds against any amount of computing power. The <a href="{CORE}/blob/v{CORE_VERSION}/shamir/lemmas/Secrecy.antt">theorem is called <code>perfect-secrecy</code></a>.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>The random bytes.</strong> They must be uniform, independent, secret and used once. No contract can check that. With predictable bytes, one share gives the secret away.</li>
+  <li><strong>The step to probabilities.</strong> The theorem counts the lists of random bytes. That equal counts mean equal chances is the usual argument, and it is not written in the proof.</li>
+  <li><strong>Wrong shares.</strong> If a share is damaged, or too few are joined, <code>combine</code> gives some other bytes and no error. Keep a hash or a tag with the secret.</li>
+  <li><strong>Timing and memory.</strong> A <a href="{CORE}/tree/v{CORE_VERSION}/timing">test</a> compares the compiled steps for six secrets. Nothing erases copies of the secret.</li>
+</ul>
+<p>Nobody has audited the library. Do not protect real secrets with it. Its <a href="{CORE}/tree/v{CORE_VERSION}/shamir">page</a> has every contract.</p>""",
     ),
     dict(
         slug="check-a-signed-download-with-proved-code",
@@ -288,8 +326,8 @@ rattle-stack check --dry-run''')}
                 "read. That is proved for the whole program, from its arguments to its exit code. It has not been audited."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/minisign_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_verify-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
@@ -326,8 +364,8 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
                 "sign releases that people rely on with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/minisign_sign-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/minisign_sign-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_sign-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -364,8 +402,8 @@ minisign -V -p minisign.pub -m hello.txt""")}
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/age_decrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_decrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -406,8 +444,8 @@ echo hello | age -r "$(age-keygen -y key.txt)" > hello.age
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/age_encrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/age_encrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.11.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_encrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>

@@ -64,7 +64,7 @@ pub fn packet_length(data: &amp;[u8]) -&gt; (usize, u16, bool)
 
 <h2>What the library gives you</h2>
 <ul>
-  <li><strong>binary</strong> reads and writes 16-bit and 32-bit words in either byte order. A short read keeps the caller's cursor, and a short write leaves the buffer unchanged. See <a href="https://github.com/rattle-stack/core/blob/v0.10.0/binary/src/lib.rt">the contracts in its source</a>.</li>
+  <li><strong>binary</strong> reads and writes 16-bit and 32-bit words in either byte order. A short read keeps the caller's cursor, and a short write leaves the buffer unchanged. See <a href="https://github.com/rattle-stack/core/blob/v0.11.0/binary/src/lib.rt">the contracts in its source</a>.</li>
   <li><strong>frames</strong> reads a two-byte length header and tells a split frame from an oversized or truncated one.</li>
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
