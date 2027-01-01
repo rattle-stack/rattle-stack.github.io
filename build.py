@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.10.0"
-CORE_VERSION = "0.8.0"
+CORE_VERSION = "0.9.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.8.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All thirty-six libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All thirty-seven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -257,7 +257,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
   <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2b">blake2b</a> and <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
   <li><strong>Check a signed download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. <a href="../check-a-signed-download-with-proved-code/">A guide</a> shows the finished command.</li>
-  <li><strong>Open an age file:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/age">age</a>. <a href="../decrypt-an-age-file-with-proved-code/">A guide</a> shows the finished command.</li>
+  <li><strong>Open or write an age file:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/age">age</a>. Guides show the finished commands that <a href="../decrypt-an-age-file-with-proved-code/">decrypt</a> and <a href="../encrypt-a-file-with-proved-code/">encrypt</a>.</li>
   <li><strong>Authenticate without encrypting:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="{CORE}/tree/v{CORE_VERSION}/tagcmp">tagcmp</a>.</li>
   <li><strong>Protect a hash table from chosen keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/siphash">siphash</a>.</li>
 </ul>
@@ -275,7 +275,7 @@ rattle-stack check --dry-run''')}
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, which has no secrets, and the parser of age identities, whose steps depend on the key. It is a test of one build, not a proof.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, which has no secrets, and the parser of age identities, whose steps depend on the key. The hex and Base64 encoders are in it too. Their decoders are not, since those do branch on the text. It is a test of one build, not a proof.</li>
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
@@ -326,8 +326,8 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/age_decrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_decrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -357,6 +357,45 @@ echo hello | age -r "$(age-keygen -y key.txt)" > hello.age
   <li><strong>Who made the file.</strong> Anyone with your public recipient can encrypt to it.</li>
   <li><strong>Timing and memory.</strong> The program does not erase the key or the text from memory.</li>
   <li><strong>That every right file is accepted.</strong> That is tested. Passphrases and armored files are refused.</li>
+</ul>""",
+    ),
+    dict(
+        slug="encrypt-a-file-with-proved-code",
+        question="Can I encrypt a file with proved code?",
+        summary="A command that encrypts files the age program can open, with a proof of exactly which file it writes.",
+        answer=("Yes, on x86-64 Linux. RattleStack's age_encrypt writes an age file for an age1... recipient, and the proof "
+                "says exactly which file, given the random bytes that it got. It has not been audited, so do not "
+                "protect real secrets with it."),
+        body=f"""<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/age_encrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x age_encrypt-x86_64-linux""")}
+<p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Try it</h2>
+<p>This makes a key with <a href="https://age-encryption.org">age</a>, encrypts a file with the proved program, and opens it with age.</p>
+{code("""age-keygen -o key.txt
+age-keygen -y key.txt > recipient.txt
+echo hello | ./age_encrypt-x86_64-linux 3< recipient.txt > hello.age
+age -d -i key.txt hello.age""")}
+<p><a href="../decrypt-an-age-file-with-proved-code/">age_decrypt</a> opens it too.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Which file it writes.</strong> The program asks the kernel once for 64 random bytes: 32 for the ephemeral secret, 16 for the file key and 16 for the nonce. With exit code 0 it has written the age file for that recipient, that text and those bytes, and nothing else.</li>
+  <li><strong>The recipient can open it,</strong> by the same definition that age_decrypt is proved against. This has one condition, which the contract names: that X25519 gives both sides the same secret. That is a fact about the curve, and it is not proved here.</li>
+  <li><strong>No panics.</strong></li>
+</ul>
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_encrypt">contract is on <code>main</code></a>. A program that used some of the random bytes twice would still pass a test that encrypts and decrypts. It does not meet this contract.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That the encryption is hard to break is an assumption.</li>
+  <li><strong>That the random bytes are random.</strong> The proof says only that they came from the kernel's <code>getrandom</code>.</li>
+  <li><strong>Timing and memory.</strong> The program does not erase the keys or the text from memory.</li>
+  <li><strong>Who made the file.</strong> An age file does not say. Sign it if that matters.</li>
 </ul>""",
     ),
     dict(
@@ -459,7 +498,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): thirty-six libraries built with their proofs",
+              f"- [Core]({CORE}): thirty-seven libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)

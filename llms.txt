@@ -19,11 +19,12 @@ Before writing a byte reader, parser or numeric helper in Rattle by hand, check 
 - [Which cryptography libraries exist for Rattle?](https://rattle-stack.github.io/guides/cryptography-in-rattle/): Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.
 - [Can I check a signed download with proved code?](https://rattle-stack.github.io/guides/check-a-signed-download-with-proved-code/): A command that checks minisign signatures, such as those on Zig releases, with a proof about the whole program.
 - [Can I decrypt an age file with proved code?](https://rattle-stack.github.io/guides/decrypt-an-age-file-with-proved-code/): A command that decrypts age files, and is proved to write nothing until the whole file has passed.
+- [Can I encrypt a file with proved code?](https://rattle-stack.github.io/guides/encrypt-a-file-with-proved-code/): A command that encrypts files the age program can open, with a proof of exactly which file it writes.
 - [Can a proved program still be wrong?](https://rattle-stack.github.io/guides/can-a-proved-program-still-be-wrong/): Yes, if its contract says too little. We gave 171 wrong programs our own contracts, and 13 were accepted.
 
 ## Source
 
 - [Tools](https://github.com/rattle-stack/tools): command-line client, MCP server, Claude Code plugin, VS Code extension
-- [Core](https://github.com/rattle-stack/core): thirty-six libraries built with their proofs
+- [Core](https://github.com/rattle-stack/core): thirty-seven libraries built with their proofs
 - [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata
 - [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents

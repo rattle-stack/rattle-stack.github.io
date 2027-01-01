@@ -42,11 +42,11 @@
     <div class="wrap prose">
 <h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/age_decrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.8.0/SHA256SUMS
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_decrypt-x86_64-linux</code></pre>
-<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.8.0/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.9.0/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
 
 <h2>Try it</h2>
 <p>This makes a key and an encrypted file with <a href="https://age-encryption.org">age</a>, then decrypts it.</p>
@@ -65,7 +65,7 @@ echo hello | age -r &quot;$(age-keygen -y key.txt)&quot; &gt; hello.age
   <li><strong>At every moment,</strong> also if the program is stopped halfway: nothing has been written, or the whole file has passed.</li>
   <li><strong>No panics.</strong></li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.8.0/examples/age">contract is on <code>main</code></a>. Core's public checks also run the command on 66 files of the age test suite and compare its answers with the <code>age</code> program.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.9.0/examples/age">contract is on <code>main</code></a>. Core's public checks also run the command on 66 files of the age test suite and compare its answers with the <code>age</code> program.</p>
 
 <h2>What is not proved</h2>
 <ul>
