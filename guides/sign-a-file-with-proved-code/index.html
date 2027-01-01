@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Can I sign a file with proved code? · RattleStack</title>
+  <meta name="description" content="A command that signs files for minisign, and is proved to write only a signature that verifies.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/sign-a-file-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="Can I sign a file with proved code? · RattleStack">
+  <meta property="og:description" content="A command that signs files for minisign, and is proved to write only a signature that verifies.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/sign-a-file-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>Can I sign a file with proved code?</h1>
+        <p class="answer">Yes, on x86-64 Linux, with a minisign Ed25519 key that has no password. RattleStack's minisign_sign checks its own signature before it writes it, and that is proved for the whole program. It has not been audited, so do not sign releases that people rely on with it.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/minisign_sign-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x minisign_sign-x86_64-linux</code></pre>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.10.0/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Try it</h2>
+<p>This makes a key with <a href="https://jedisct1.github.io/minisign/">minisign</a> 0.11, signs a file with the proved program, and checks it with minisign.</p>
+<pre><code>minisign -G -W -p minisign.pub -s minisign.key
+echo hello &gt; hello.txt
+./minisign_sign-x86_64-linux &quot;version 1&quot; 3&lt; minisign.key &lt; hello.txt &gt; hello.txt.minisig
+minisign -V -p minisign.pub -m hello.txt</code></pre>
+<p>The newest minisign makes another type of key unless you add <code>-E</code>. The program reads only the Ed25519 type. <a href="../check-a-signed-download-with-proved-code/">minisign_verify</a> accepts the signature too.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> the key and the whole file were read, and one signature file was written: the one that the format gives for that key, that file and that comment.</li>
+  <li><strong>The signature verifies</strong> with the public key that belongs to the secret key, by the same definition that minisign_verify is proved against. This assumes nothing about the curve, because the program checks before it writes.</li>
+  <li><strong>At every moment,</strong> also if the program is stopped halfway: it has only read, or it is writing that file.</li>
+</ul>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.10.0/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That signatures are hard to forge is an assumption.</li>
+  <li><strong>Timing and memory.</strong> The program does not erase the key from memory.</li>
+  <li><strong>Your key file.</strong> Without a password, anyone who can read it can sign as you.</li>
+</ul>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

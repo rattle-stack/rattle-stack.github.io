@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.10.0"
-CORE_VERSION = "0.9.0"
+CORE_VERSION = "0.10.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.8.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -256,7 +256,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
   <li><strong>Hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/sha256">sha256</a> or <a href="{CORE}/tree/v{CORE_VERSION}/sha512">sha512</a>, from FIPS 180-4, <a href="{CORE}/tree/v{CORE_VERSION}/sha3">sha3</a>, from FIPS 202, or <a href="{CORE}/tree/v{CORE_VERSION}/blake2b">blake2b</a> and <a href="{CORE}/tree/v{CORE_VERSION}/blake2s">blake2s</a>, from RFC 7693.</li>
-  <li><strong>Check a signed download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. <a href="../check-a-signed-download-with-proved-code/">A guide</a> shows the finished command.</li>
+  <li><strong>Check or sign a download:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/minisig">minisig</a>, for minisign keys and signature files. Guides show the finished commands that <a href="../check-a-signed-download-with-proved-code/">check</a> and <a href="../sign-a-file-with-proved-code/">sign</a>.</li>
   <li><strong>Open or write an age file:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/age">age</a>. Guides show the finished commands that <a href="../decrypt-an-age-file-with-proved-code/">decrypt</a> and <a href="../encrypt-a-file-with-proved-code/">encrypt</a>.</li>
   <li><strong>Authenticate without encrypting:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hmac">hmac</a>, from RFC 2104. Compare tags with <a href="{CORE}/tree/v{CORE_VERSION}/tagcmp">tagcmp</a>.</li>
   <li><strong>Protect a hash table from chosen keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/siphash">siphash</a>.</li>
@@ -275,7 +275,7 @@ rattle-stack check --dry-run''')}
 
 <h2>What is not proved</h2>
 <ul>
-  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, which has no secrets, and the parser of age identities, whose steps depend on the key. The hex and Base64 encoders are in it too. Their decoders are not, since those do branch on the text. It is a test of one build, not a proof.</li>
+  <li><strong>Timing.</strong> Correct code can still reveal a key through how long it takes. The <a href="{CORE}/tree/main/timing">timing test</a> runs each compiled library with six secrets and fails if an instruction address or a memory address depends on them, or if a division runs. It leaves out minisig, whose signer checks its own public signature, and the parser of age identities, whose steps depend on the key. Hex and Base64 are in it too, in both directions. It is a test of one build, not a proof.</li>
   <li><strong>Security.</strong> No theorem says that a cipher is hard to break or that a hash has no collisions.</li>
   <li><strong>Your protocol.</strong> Nonces, who owns a public key and where random bytes come from are up to the caller.</li>
 </ul>""",
@@ -288,8 +288,8 @@ rattle-stack check --dry-run''')}
                 "read. That is proved for the whole program, from its arguments to its exit code. It has not been audited."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.7.0/minisign_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.7.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_verify-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
@@ -318,6 +318,44 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
 </ul>""",
     ),
     dict(
+        slug="sign-a-file-with-proved-code",
+        question="Can I sign a file with proved code?",
+        summary="A command that signs files for minisign, and is proved to write only a signature that verifies.",
+        answer=("Yes, on x86-64 Linux, with a minisign Ed25519 key that has no password. RattleStack's minisign_sign checks its own "
+                "signature before it writes it, and that is proved for the whole program. It has not been audited, so do not "
+                "sign releases that people rely on with it."),
+        body=f"""<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/minisign_sign-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x minisign_sign-x86_64-linux""")}
+<p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
+
+<h2>Try it</h2>
+<p>This makes a key with <a href="https://jedisct1.github.io/minisign/">minisign</a> 0.11, signs a file with the proved program, and checks it with minisign.</p>
+{code("""minisign -G -W -p minisign.pub -s minisign.key
+echo hello > hello.txt
+./minisign_sign-x86_64-linux "version 1" 3< minisign.key < hello.txt > hello.txt.minisig
+minisign -V -p minisign.pub -m hello.txt""")}
+<p>The newest minisign makes another type of key unless you add <code>-E</code>. The program reads only the Ed25519 type. <a href="../check-a-signed-download-with-proved-code/">minisign_verify</a> accepts the signature too.</p>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> the key and the whole file were read, and one signature file was written: the one that the format gives for that key, that file and that comment.</li>
+  <li><strong>The signature verifies</strong> with the public key that belongs to the secret key, by the same definition that minisign_verify is proved against. This assumes nothing about the curve, because the program checks before it writes.</li>
+  <li><strong>At every moment,</strong> also if the program is stopped halfway: it has only read, or it is writing that file.</li>
+</ul>
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That signatures are hard to forge is an assumption.</li>
+  <li><strong>Timing and memory.</strong> The program does not erase the key from memory.</li>
+  <li><strong>Your key file.</strong> Without a password, anyone who can read it can sign as you.</li>
+</ul>""",
+    ),
+    dict(
         slug="decrypt-an-age-file-with-proved-code",
         question="Can I decrypt an age file with proved code?",
         summary="A command that decrypts age files, and is proved to write nothing until the whole file has passed.",
@@ -326,8 +364,8 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/age_decrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_decrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -368,8 +406,8 @@ echo hello | age -r "$(age-keygen -y key.txt)" > hello.age
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/age_encrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.9.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/age_encrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.10.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_encrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
