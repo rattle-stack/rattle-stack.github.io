@@ -21,6 +21,7 @@ Before writing a byte reader, parser or numeric helper in Rattle by hand, check 
 - [Can I check a signed git commit with proved code?](https://rattle-stack.github.io/guides/check-an-ssh-signature-with-proved-code/): A command that checks SSH signatures of files and git commits, with a proof about the whole program.
 - [How do I check a JSON Web Token with proved code?](https://rattle-stack.github.io/guides/check-a-json-web-token-with-proved-code/): What has to be checked in a JWT, the well-known mistakes, and a small program in Rattle that refuses them.
 - [How do I check a webhook signature (GitHub, Stripe, Standard Webhooks) with proved code?](https://rattle-stack.github.io/guides/check-a-webhook-signature-with-proved-code/): A small Rattle program that checks a GitHub webhook, the calls for Stripe and Standard Webhooks, and what your server still has to do.
+- [How do I verify a Web Bot Auth signature (RFC 9421, Ed25519) with proved code?](https://rattle-stack.github.io/guides/check-a-web-bot-auth-signature-with-proved-code/): A small Rattle program that checks which bot or AI agent sent a request, by its HTTP message signature, and what your server still has to do.
 - [How do I encrypt with AES-GCM in proved code?](https://rattle-stack.github.io/guides/encrypt-with-aes-gcm-in-proved-code/): Two small Rattle programs that encrypt and open a message with AES-256-GCM, how to choose the nonce, and a check against Python.
 - [How do I make and check PASETO tokens with proved code?](https://rattle-stack.github.io/guides/make-and-check-paseto-tokens-with-proved-code/): A small Rattle program that checks a v4.public token, two functions for v4.local, and the claims that your program still has to check.
 - [How do I check a passkey login with proved code?](https://rattle-stack.github.io/guides/check-a-passkey-login-with-proved-code/): What a server has to check in a passkey login, a short function in Rattle that does it, and the steps that stay with the server.
@@ -31,11 +32,11 @@ Before writing a byte reader, parser or numeric helper in Rattle by hand, check 
 - [Can I sign a file with proved code?](https://rattle-stack.github.io/guides/sign-a-file-with-proved-code/): A command that signs files for minisign, and is proved to write only a signature that verifies.
 - [Can I decrypt an age file with proved code?](https://rattle-stack.github.io/guides/decrypt-an-age-file-with-proved-code/): A command that decrypts age files, and is proved to write nothing until the whole file has passed.
 - [Can I encrypt a file with proved code?](https://rattle-stack.github.io/guides/encrypt-a-file-with-proved-code/): A command that encrypts files the age program can open, with a proof of exactly which file it writes.
-- [Can a proved program still be wrong?](https://rattle-stack.github.io/guides/can-a-proved-program-still-be-wrong/): Yes, if its contract says too little. We gave 221 wrong programs our own contracts, and 27 were accepted.
+- [Can a proved program still be wrong?](https://rattle-stack.github.io/guides/can-a-proved-program-still-be-wrong/): Yes, if its contract says too little. We gave 360 wrong programs our own contracts, and 50 were accepted.
 
 ## Source
 
 - [Tools](https://github.com/rattle-stack/tools): command-line client, MCP server, Claude Code plugin, VS Code extension
-- [Core](https://github.com/rattle-stack/core): sixty-one libraries built with their proofs
+- [Core](https://github.com/rattle-stack/core): sixty-five libraries built with their proofs
 - [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata
 - [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents

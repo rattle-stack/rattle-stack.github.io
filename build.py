@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.15.0"
-CORE_VERSION = "0.18.0"
+CORE_VERSION = "0.19.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.18.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All sixty-one libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All sixty-five libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -246,8 +246,8 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has thirty-eight: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, PASETO tokens, webhook signatures, the key sets and signed tokens that go with them, stored password strings, passkey registrations and logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
+        answer=("RattleStack Core has forty-one: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC and HKDF with SHA-256, SHA-384 and SHA-512, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, PASETO tokens, webhook signatures, HTTP message signatures, the key sets and signed tokens that go with them, stored password strings, passkey registrations and logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
@@ -263,6 +263,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Check a JSON Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/jwt">jwt</a>, for HS256, Ed25519 and ES256. It checks the signature, the header, the dates, the issuer and the audience. <a href="{CORE}/tree/v{CORE_VERSION}/jws">jws</a> makes tokens and checks signatures alone, and <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the public key in a login server's key set. <a href="../check-a-json-web-token-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Make or check a PASETO token:</strong> <a href="{CORE}/tree/v0.18.0/paseto">paseto</a>, for <code>v4.public</code> and <code>v4.local</code>. It does not read the claims, so expiry, audience and issuer stay with your program. You bring 32 fresh random bytes for every <code>v4.local</code> token. <a href="../make-and-check-paseto-tokens-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a webhook:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/webhook">webhook</a>, for the signatures of GitHub, Stripe and Standard Webhooks with a shared secret. It does not stop replays. <a href="../check-a-webhook-signature-with-proved-code/">A guide</a> has a small program.</li>
+  <li><strong>Check which bot or agent sent a request:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/httpsig">httpsig</a>, HTTP message signatures from RFC 9421 with Ed25519, as in the drafts on Web Bot Auth. It can sign too. It does not read HTTP, find keys or stop replays. <a href="../check-a-web-bot-auth-signature-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a>, from RFC 9180. You bring fresh random bytes for every message.</li>
@@ -644,6 +645,281 @@ pub fn from_standard(
   <li><strong>That the definition fits what the services do.</strong> The tests have published signatures of all three schemes.</li>
 </ul>
 <p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.18.0/webhook">page</a> has every rule and every contract.</p>""",
+    ),
+    dict(
+        slug="check-a-web-bot-auth-signature-with-proved-code",
+        question="How do I verify a Web Bot Auth signature (RFC 9421, Ed25519) with proved code?",
+        summary="A small Rattle program that checks which bot or AI agent sent a request, by its HTTP message signature, and what your server still has to do.",
+        answer=("To check which bot or AI agent sent a request, look up the public key that you trust for it, and check the request's HTTP message signature with that key. "
+                "<code>verify</code> from RattleStack Core's httpsig library does the check, for RFC 9421 with Ed25519. You say which parts of the request the signature has to cover, and how old it may be. "
+                "It does not read HTTP, find keys or stop replays. It has not been audited, so do not protect real secrets with it."),
+        body=f"""<h2>How the signature works</h2>
+<p>The sender has a secret key, and you know the public key. For each request the sender takes some parts of it, such as the method and the path, writes them in a fixed form, and signs that text with Ed25519. <a href="https://www.rfc-editor.org/rfc/rfc9421">RFC 9421</a> calls the text the signature base. Two headers come with the request:</p>
+<ul>
+  <li><strong><code>Signature-Input</code></strong> lists the parts that the signature covers, and says when it was made and with which key.</li>
+  <li><strong><code>Signature</code></strong> has the signature itself.</li>
+</ul>
+<p>To check it, you build the same text from the request that you got. <strong>The sender chooses what the signature covers.</strong> A signature can be right and still say nothing about the path. So you have to say which parts you need.</p>
+<p>Web Bot Auth is a plan at the IETF to sign the requests of bots and AI agents in this way. It adds a third header, <code>Signature-Agent</code>, with the address where the sender publishes its keys.</p>
+
+<h2>A small program</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.19.0. The function <code>admit</code> is the part for your server. This is <code>src/main.rt</code>:</p>
+{code("""//! bot_check KEY METHOD AUTHORITY PATH QUERY AGENT INPUT SIGNATURE NOW
+//!
+//! KEY is the path of a file with the 32 bytes of the public key. NOW is the time in seconds since 1970. The others are
+//! texts from the request.
+
+use stack_httpsig::{Component, verify};
+
+ghost { from Rattle.stack_ed25519.specs.Defs use verify as right_signature };
+ghost { from Rattle.stack_httpsig.types use Component as Part, Parameters };
+ghost { from Rattle.stack_httpsig.specs.Defs use Says, among, base_of, covered_by, shown };
+ghost { from Rattle.stack_httpsig.specs.Defs use signature_of, value_at, value_of };
+ghost { from RattleOwnership.References use RefValue };
+ghost { from text.TextBytes use bytes };
+
+/// The parts of one request, as the server will use them.
+#[derive(Clone, Copy)]
+pub struct Request<'a> {
+    pub method: &'a [u8],
+    pub authority: &'a [u8],
+    pub path: &'a [u8],
+    pub query: &'a [u8],
+    /// The member sig1 of the header Signature-Agent, with its quotes.
+    pub agent: &'a [u8],
+    /// The headers Signature-Input and Signature.
+    pub input: &'a [u8],
+    pub signature: &'a [u8],
+}
+
+/// A request that was let in. `agent` is there only if the signature covers it.
+#[derive(Clone, Copy)]
+pub struct Visitor<'a> {
+    pub agent: Option<&'a [u8]>,
+}
+
+/// Let a request in if the holder of this key signed it for Web Bot Auth in the last minute.
+#[total]
+pub fn admit<'a>(key: &[u8; 32], request: &Request<'a>, now: u64) -> Option<Visitor<'a>>
+    ensures signed {
+        (visitor : types.Visitor) → result ≡ Some visitor
+            → (parts : List Part)
+                × (right_signature key.now (base_of (bytes "sig1") request.now.input.now parts)
+                    (signature_of (bytes "sig1") request.now.signature.now) ≡ true)
+                × (value_of (bytes "\\"@method\\"") parts ≡ request.now.method.now)
+                × (value_of (bytes "\\"@authority\\"") parts ≡ request.now.authority.now)
+                × (value_of (bytes "\\"@path\\"") parts ≡ request.now.path.now)
+                × (value_of (bytes "\\"@query\\"") parts ≡ request.now.query.now)
+                × (value_of (bytes "\\"signature-agent\\";key=\\"sig1\\"") parts ≡ request.now.agent.now)
+    }
+    ensures covers {
+        (visitor : types.Visitor) (covered : List (List ℕ)) → result ≡ Some visitor
+            → covered ≡ covered_by (value_at (bytes "sig1") request.now.input.now)
+            → (among (bytes "\\"@method\\"") covered ≡ true) × (among (bytes "\\"@authority\\"") covered ≡ true)
+                × (among (bytes "\\"@path\\"") covered ≡ true) × (among (bytes "\\"@query\\"") covered ≡ true)
+    }
+    ensures says {
+        (visitor : types.Visitor) → result ≡ Some visitor
+            → (said : Parameters) × Says (value_at (bytes "sig1") request.now.input.now) said
+                × (said.created ≤ now + 5) × (now ≤ said.created + 65)
+                × (shown said.tag ≡ Some (bytes "web-bot-auth"))
+    }
+    ensures agent {
+        (visitor : types.Visitor) (agent : RefValue (List ℕ)) → result ≡ Some visitor → visitor.agent ≡ Some agent
+            → (agent.now ≡ request.now.agent.now)
+                × (among (bytes "\\"signature-agent\\";key=\\"sig1\\"")
+                    (covered_by (value_at (bytes "sig1") request.now.input.now)) ≡ true)
+    }
+{
+    let components = [
+        Component { identifier: b"\\"@method\\"", value: request.method, required: true },
+        Component { identifier: b"\\"@authority\\"", value: request.authority, required: true },
+        Component { identifier: b"\\"@path\\"", value: request.path, required: true },
+        Component { identifier: b"\\"@query\\"", value: request.query, required: true },
+        Component { identifier: b"\\"signature-agent\\";key=\\"sig1\\"", value: request.agent, required: false },
+    ];
+    let mut work = [0u8; 4096];
+    let mut covered = [false; 5];
+    let Ok(said) = verify(
+        key, b"sig1", request.input, request.signature, &components, now, 60, 5, &mut work, &mut covered,
+    ) else { return None; };
+    let Some(tag) = said.tag else { return None; };
+    if tag != b"web-bot-auth" {
+        return None;
+    }
+    Some(Visitor { agent: if covered[4] { Some(request.agent) } else { None } })
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next_bytes() else { return 2; };
+    let Some(key) = arguments.next() else { return 2; };
+    let Some(method) = arguments.next_bytes() else { return 2; };
+    let Some(authority) = arguments.next_bytes() else { return 2; };
+    let Some(path) = arguments.next_bytes() else { return 2; };
+    let Some(query) = arguments.next_bytes() else { return 2; };
+    let Some(agent) = arguments.next_bytes() else { return 2; };
+    let Some(input) = arguments.next_bytes() else { return 2; };
+    let Some(signature) = arguments.next_bytes() else { return 2; };
+    let Some(now) = arguments.next() else { return 2; };
+    let Ok(now) = now.parse::<u64>() else { return 2; };
+    let Ok(key) = std::fs::read(key) else { return 2; };
+    let Ok(key) = <[u8; 32]>::try_from(key.as_slice()) else { return 2; };
+    let request = Request { method, authority, path, query, agent, input, signature };
+    let Some(visitor) = admit(&key, &request, now) else {
+        println!("refused");
+        return 1;
+    };
+    let Some(agent) = visitor.agent else {
+        println!("let in, without a signed agent");
+        return 0;
+    };
+    let Ok(agent) = std::str::from_utf8(agent) else { return 2; };
+    println!("let in, agent {}", agent);
+    0
+}""")}
+<p>The contract of <code>admit</code> says what is true if you get a <code>Visitor</code>:</p>
+<ul>
+  <li><strong><code>signed</code>:</strong> the signature is right for this key, and for the signature base with the method, host, path, query and agent of this request.</li>
+  <li><strong><code>covers</code>:</strong> the signature covers the method, the host, the path and the query. <code>@authority</code> is the RFC's name for the host.</li>
+  <li><strong><code>says</code>:</strong> it was made at most 65 seconds ago and at most 5 seconds in the future, and its <code>tag</code> is <code>web-bot-auth</code>. That is one minute, and 5 seconds for clocks that differ.</li>
+  <li><strong><code>agent</code>:</strong> if you get an agent, it is the one of the request, and the signature covers it.</li>
+</ul>
+<p>The contract says nothing about <code>None</code>. A function that refuses everybody would fulfil it too, so the test further down is needed. One reason for <code>None</code> is a request that is too long for <code>work</code>, which has 4096 bytes here.</p>
+<p>This is <code>BUILD.bazel</code>. The contract names a definition from ed25519, so that library has to be in <code>deps</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "bot_check",
+    deps = [
+        "@rattle//library/std",
+        "@rattlestack_core//ed25519:stack_ed25519",
+        "@rattlestack_core//httpsig:stack_httpsig",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+
+<h2>What if you forget to look at <code>covered</code>?</h2>
+<p>The agent is not <code>required</code>, so a signature can be right without it. Only <code>covered[4]</code> tells you. We changed the last line of <code>admit</code> so that it does not look:</p>
+{code("""    Some(Visitor { agent: Some(request.agent) })""")}
+<p>The prover refused it at the clause <code>agent</code>. These are two lines of its answer, and we cut the second one short:</p>
+{code("""error: `admit` has goals that its tactic doesn't prove
+    goal returns-clause-agent, line 84 : ⟦(visitor : types.Visitor) (agent :...""")}
+<p>It is right to refuse. We also ran this version, without the proof. It took a signature that does not cover <code>Signature-Agent</code>, and printed the agent from the request as if it were signed. Anybody between the sender and you could have written it there.</p>
+
+<h2>What if you leave out <code>required</code>?</h2>
+<p>We put the function back, and changed <code>required</code> to <code>false</code> for the path only:</p>
+{code("""        Component { identifier: b"\\"@path\\"", value: request.path, required: false },""")}
+<p>Now the prover refused it at the clause <code>covers</code>:</p>
+{code("""error: `admit` has goals that its tactic doesn't prove
+    goal returns-clause-covers, line 84 : ⟦(visitor : types.Visitor) (covere...""")}
+<p>We ran this one too. It let in a request for <code>/export</code> with a signature that does not cover any path.</p>
+<p><strong>The prover finds these mistakes only because the contract asks for the right thing.</strong> If you take the path out of the code and out of the contract, everything passes. So read the contract first.</p>
+
+<h2>Try it</h2>
+<p>This Python script plays the agent. It makes the signature with the <a href="https://cryptography.io/en/latest/hazmat/primitives/asymmetric/ed25519/">cryptography</a> package and not with our library, so it also checks that the two agree. Save it as <code>sign.py</code>:</p>
+{code("""import base64, hashlib, sys
+from pathlib import Path
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+method, authority, path, query, now = sys.argv[1:6]
+agent = sys.argv[6] if len(sys.argv) > 6 else None
+
+# A test key that everybody knows. Make a real one with Ed25519PrivateKey.generate().
+secret = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+public = secret.public_key().public_bytes_raw()
+Path("key").write_bytes(public)
+
+# The name of the key: its JWK thumbprint.
+def url64(data):
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+jwk = '{"crv":"Ed25519","kty":"OKP","x":"' + url64(public) + '"}'
+keyid = url64(hashlib.sha256(jwk.encode()).digest())
+
+parts = [('"@method"', method), ('"@authority"', authority), ('"@path"', path), ('"@query"', query)]
+if agent:
+    parts.append(('"signature-agent";key="sig1"', agent))
+value = "(" + " ".join(name for name, _ in parts) + ")"
+value += f';created={now};expires={int(now) + 60};keyid="{keyid}";tag="web-bot-auth"'
+base = "".join(f"{name}: {text}\\n" for name, text in parts) + '"@signature-params": ' + value
+print("sig1=" + value)
+print("sig1=:" + base64.b64encode(secret.sign(base.encode())).decode() + ":")""")}
+<p>Then sign one request, and check it four times: as it is, with another path, with another method, and 66 seconds later. An agent's address is a text in quotes, and the quotes belong to the value.</p>
+{code("""NOW=1800000000
+AGENT='"https://bot.example/keys.json"'
+python3 sign.py GET example.com /items '?page=2' $NOW "$AGENT" > headers
+cat headers
+INPUT=$(sed -n 1p headers); SIGNATURE=$(sed -n 2p headers)
+./bot_check key GET example.com /items '?page=2' "$AGENT" "$INPUT" "$SIGNATURE" $NOW
+./bot_check key GET example.com /export '?page=2' "$AGENT" "$INPUT" "$SIGNATURE" $NOW
+./bot_check key DELETE example.com /items '?page=2' "$AGENT" "$INPUT" "$SIGNATURE" $NOW
+./bot_check key GET example.com /items '?page=2' "$AGENT" "$INPUT" "$SIGNATURE" $((NOW + 66))""")}
+<p>We ran it with version 51.0.1 of the package. It prints:</p>
+{code("""sig1=("@method" "@authority" "@path" "@query" "signature-agent";key="sig1");created=1800000000;expires=1800000060;keyid="1IG2tMH7J2wbJZnOf8LJzQitKf7LMvoAElsuDMVM54Y";tag="web-bot-auth"
+sig1=:s+e5VWsOxFAlYcuUHafx8hwtXu7DkEJC1S8qQRTs1dDPsswLsWwrIsuFNYWaXeZlIjPjKORucbTpFef347KnBg==:
+let in, agent "https://bot.example/keys.json"
+refused
+refused
+refused""")}
+<p>The first two lines are the values of <code>Signature-Input</code> and <code>Signature</code>. Now a signature that does not cover the agent, in a request that claims a famous one:</p>
+{code("""python3 sign.py GET example.com /items '?page=2' $NOW > headers
+INPUT=$(sed -n 1p headers); SIGNATURE=$(sed -n 2p headers)
+./bot_check key GET example.com /items '?page=2' '"https://famous-bot.example/"' "$INPUT" "$SIGNATURE" $NOW""")}
+<p>It prints:</p>
+{code("""let in, without a signed agent""")}
+<p>The program exits with 0 if the request is let in, with 1 if not, and with 2 if an argument is missing or wrong.</p>
+<p>We also signed 200 random requests with random keys. Each was let in, and each was refused after we changed one character of the request or of a header. On our test machine, a Mac that translates programs for x86-64, 1000 checks took 0.3 seconds.</p>
+
+<h2>If you write the agent</h2>
+<p>The library can sign too. <code>sign</code> takes the same list of components and your secret key, and writes the two headers. It covers every component in the list. For the 200 requests above, it gave exactly the same headers as the script in Python. The <a href="{CORE}/tree/v{CORE_VERSION}/httpsig#use">page of the library</a> has the call.</p>
+<p>Sign each request anew, with a short time in <code>expires</code>. A signature that you use again and again is a password that everyone on the way can copy.</p>
+
+<h2>What is left to your server</h2>
+<ul>
+  <li><strong>Reading HTTP.</strong> Take the values as they stand in the request, before anything is decoded. The host is in small letters, without the usual port. The path has no query. The query starts with <code>?</code>, and if there is none, the value is <code>?</code> alone. If you pass a wrong value, the proof does not help.</li>
+  <li><strong>A header that is missing.</strong> Do not pass an empty text for it. If there is no <code>Signature-Agent</code> with the key <code>sig1</code>, refuse the request or take that component out of the list.</li>
+  <li><strong>The key.</strong> The library does not find keys, and does not know whom you trust. <code>read</code> gives you the <code>keyid</code> before the check, so that you can look it up. Until <code>verify</code> says yes, it is only a claim.</li>
+  <li><strong>The label.</strong> The program looks only at <code>sig1</code>. A sender may use another name, and the name means nothing. <code>label_at</code> lists them. Stop after a few, because a long header with many labels costs you time.</li>
+  <li><strong>Replays.</strong> The library does not remember nonces. Whoever copies a signed request can send the same one again for about a minute. If that hurts, ask for a <code>nonce</code>, refuse a request without one, and remember each for 71 seconds.</li>
+  <li><strong>The body.</strong> The signature does not cover it, and for a <code>POST</code> that matters. The sender has to send and cover the header <code>Content-Digest</code>. You add it to the list as <code>required</code>, and compare the digest with the body yourself.</li>
+</ul>
+
+<h2>What Web Bot Auth asks for beyond this</h2>
+<p>We read version 01 of <a href="https://datatracker.ietf.org/doc/html/draft-ietf-webbotauth-httpsig-protocol-01">draft-ietf-webbotauth-httpsig-protocol</a>, from 29 October 2026. <strong>It is a draft and not a standard, and drafts change.</strong> Look for <a href="https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/">the newest version</a> before you build on it. This is what it asks for that our program does not do:</p>
+<ul>
+  <li><strong><code>Signature-Agent</code> in every signed request.</strong> It is a list of labels with <code>https</code> addresses, and the signature has to cover the one with its own label. To insist on that, set <code>required</code> to <code>true</code> for it.</li>
+  <li><strong><code>expires</code> in every signature,</strong> best at most 24 hours after <code>created</code>. <code>verify</code> refuses a signature that has expired, but it also accepts one without <code>expires</code>. Refuse it if <code>said.expires</code> is <code>None</code>.</li>
+  <li><strong>A <code>keyid</code> made from the key.</strong> It is the SHA-256 thumbprint of the public key, as in the script above. Our program does not compare it. Core's <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> library can compute it.</li>
+  <li><strong>Getting the keys.</strong> The address in <code>Signature-Agent</code> gives a JSON list of keys, over HTTPS. Only the status 200 counts, and you must not follow redirects on your own. The sender chooses the address, so limit the size and the time, and do not fetch from your own network.</li>
+  <li><strong>Looking keys up by address and key together.</strong> With the <code>keyid</code> alone, somebody could sign with their own key and claim the address of another bot.</li>
+</ul>
+<p><strong>In one point our program asks for more than the draft.</strong> The draft needs only the host, as <code>@authority</code> or inside <code>@target-uri</code>, and the agent. It recommends the method and the path to senders that want to narrow the signature. So a bot can follow the draft, and <code>admit</code> still refuses it. We tried that with a signature over <code>@authority</code> and <code>signature-agent</code> only. You have two choices:</p>
+<ul>
+  <li><strong>Ask for more.</strong> The header <code>Accept-Signature</code> in your answer tells the sender what you want. It may ignore that.</li>
+  <li><strong>Take less.</strong> Require only <code>@authority</code> and the agent, and change the clause <code>covers</code> to match. Then a copied signature is good for every address on your site until it is too old. We tried this version as well: it passes its proof, and lets in the signature that <code>admit</code> refused. That can be enough for pages that anyone may read.</li>
+</ul>
+<p>If a signature covers a part that is not in your list, such as <code>@target-uri</code>, the library refuses it, because it has no value to check. Add the part to the list if you expect it.</p>
+<p>The draft has an example with Ed25519 in appendix E.2.1. We ran <code>verify</code> on it, and it was right. With one letter of the address changed, it was refused.</p>
+
+<h2>What a right signature does not tell you</h2>
+<p>It tells you that somebody with the secret key signed these parts of this request. It does not tell you that the bot is harmless, or who runs it. An unsigned request can come from a person or from a bot. What you allow is still your decision.</p>
+
+<h2>What is proved, and what is not</h2>
+<p>For every input, <code>verify</code> accepts only what a <a href="{CORE}/blob/v{CORE_VERSION}/httpsig/specs/Defs.antt">written definition</a> of RFC 9421 with Ed25519 calls right, and it cannot panic. These things are not proved:</p>
+<ul>
+  <li><strong>Security.</strong> That nobody can sign without the key is an assumption about Ed25519.</li>
+  <li><strong>That the definition fits the RFC.</strong> The tests have the RFC's own Ed25519 example. Where the RFC leaves a choice, the library takes the strict one, and its page lists these.</li>
+  <li><strong>Timing.</strong> The proofs cover the output only.</li>
+</ul>
+<p>We also <a href="{CORE}/blob/v{CORE_VERSION}/docs/contract-attacks/round-4.md">attacked the contracts</a> before the release, and wrote down what we found. The first example on the library's page did not cover the path and the query, so a signature for one page was good for another.</p>
+<p>Rattle is a research toolchain, and nobody has audited the library. <strong>Do not protect real secrets with it.</strong> Its <a href="{CORE}/tree/v{CORE_VERSION}/httpsig">page</a> has every contract and every limit.</p>""",
     ),
     dict(
         slug="encrypt-with-aes-gcm-in-proved-code",
@@ -1824,14 +2100,14 @@ age -d -i key.txt hello.age""")}
     dict(
         slug="can-a-proved-program-still-be-wrong",
         question="Can a proved program still be wrong?",
-        summary="Yes, if its contract says too little. We gave 221 wrong programs our own contracts, and 27 were accepted.",
-        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We gave 221 wrong programs the "
-                "contracts of our own libraries, in two rounds. The prover refused 194 and accepted 27. None of the 27 is a bug in the released code."),
+        summary="Yes, if its contract says too little. We gave 360 wrong programs our own contracts, and 50 were accepted.",
+        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We gave 360 wrong programs the "
+                "contracts of our own libraries, in four rounds. The prover refused 310 and accepted 50. None of the 50 was a bug in our code."),
         body=f"""<h2>An example</h2>
 <p>A function that reads messages from a stream returns a status, and callers compare it with public constants such as <code>NEED_MORE</code> and <code>TRUNCATED</code>. The contract said what the numbers 0 to 5 mean. It did not say which constant has which number. With those two constants swapped, every proof still passed, and a caller would wait forever on a stream that was cut off.</p>
 <p>One more clause fixed it. The swapped version is refused now.</p>
 
-<h2>What the 27 were</h2>
+<h2>What the 50 were</h2>
 <p>The first round had 171 programs, and 13 were accepted:</p>
 <ul>
   <li><strong>Constants without a value in the contract:</strong> 3, all fixed.</li>
@@ -1846,9 +2122,15 @@ age -d -i key.txt hello.age""")}
   <li><strong>Bytes changed after the result:</strong> 1, fixed.</li>
   <li><strong>Expensive work that starts before a limit is checked:</strong> 1. A contract about results cannot see it.</li>
 </ul>
+<p>The third and fourth rounds were on four libraries that were not released yet, for CBOR, HMAC, key derivation and HTTP message signatures. They had 139 programs, and 23 were accepted:</p>
+<ul>
+  <li><strong>A wrong definition, with code that makes the same mistake:</strong> 13, all fixed. We changed both together, and the proof passed, because it only compares the two. Lemmas about single border cases refuse those 13 now. They do not show that a definition has no other mistake.</li>
+  <li><strong>Things a contract about results cannot see, or that do no harm:</strong> 10. These stay open.</li>
+</ul>
 
 <h2>When the contract is right and the standard is not enough</h2>
 <p>The finding that mattered most was not in any contract. Eight public keys of Ed25519 are so weak that anyone can write a signature for them. RFC 8032 does not refuse them, so our definition did not either, and the code was proved to do exactly that. The minisign program does refuse them. Since Core 0.18.0, so do our libraries for minisign and PASETO.</p>
+<p>Later we found a mistake in an example of ours. It checked the signature of a web request, and did not ask that the signature covers the path. So a signature for one page was good for another. The library did exactly what its contract says. The example asked it for too little. We corrected it before the release.</p>
 <p>So compare your definition with what the programs that people use really refuse, and not only with the standard.</p>
 
 <h2>Try it on your own code</h2>
@@ -1858,7 +2140,7 @@ age -d -i key.txt hello.age""")}
   <li>Put that program under the same contract and run the prover.</li>
   <li>If it passes, add a clause. Then check that the wrong program is refused and the real one still passes.</li>
 </ol>
-<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of <a href="{CORE}/blob/v{CORE_VERSION}/docs/contract-attacks/round-2.md">both rounds</a>. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all four rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
     ),
 ]
 
@@ -1934,7 +2216,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): sixty-one libraries built with their proofs",
+              f"- [Core]({CORE}): sixty-five libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
