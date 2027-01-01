@@ -256,7 +256,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Check an ECDSA signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/p256">p256</a>, for the curve P-256, from FIPS 186-5. It does not sign.</li>
   <li><strong>Check a post-quantum signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/mldsa">mldsa</a>, all three sizes of ML-DSA from FIPS 204. It does not sign. <a href="../check-a-post-quantum-signature-with-proved-code/">A guide</a> has a small program.</li>
-  <li><strong>Agree on a secret that a quantum computer should not find:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/xwing">xwing</a> runs X25519 and ML-KEM-768 together. It follows version 11 of an Internet-Draft that may still change. <a href="{CORE}/tree/v{CORE_VERSION}/mlkem">mlkem</a> is ML-KEM-768 alone, from FIPS 203. You bring fresh random bytes for both.</li>
+  <li><strong>Agree on a secret that a quantum computer should not find:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/xwing">xwing</a> runs X25519 and ML-KEM-768 together. It follows version 11 of an Internet-Draft that may still change. <a href="{CORE}/tree/v{CORE_VERSION}/mlkem">mlkem</a> is ML-KEM-768 alone, from FIPS 203. You bring fresh random bytes for both. <a href="../agree-on-a-post-quantum-secret-with-proved-code/">A guide</a> has the three steps.</li>
   <li><strong>Derive keys:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hkdf">hkdf</a>, from RFC 5869.</li>
   <li><strong>Turn a password into a key or a stored hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/argon2">argon2</a>, Argon2id from RFC 9106, or <a href="{CORE}/tree/v{CORE_VERSION}/scrypt">scrypt</a>, from RFC 7914, with PBKDF2-HMAC-SHA-256.</li>
   <li><strong>Store and check a login password:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/phc">phc</a>, the <code>$argon2id$</code> strings that the Argon2 reference program writes. It refuses a string that costs more than your limits.</li>
@@ -853,6 +853,192 @@ refused
   <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. Nothing in a check is secret.</li>
 </ul>
 <p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.16.0/mldsa">page</a> says more about the limits, and the <a href="{CORE}/blob/v0.16.0/mldsa/specs/Defs.antt">definition</a> uses the names and algorithm numbers of the standard.</p>""",
+    ),
+    dict(
+        slug="agree-on-a-post-quantum-secret-with-proved-code",
+        question="How do I agree on a post-quantum shared secret (X-Wing, ML-KEM) with proved code?",
+        summary="Three steps in Rattle that give two sides the same 32 secret bytes, the random bytes you have to bring, and what is not proved.",
+        answer=("Use RattleStack Core's xwing library. One side calls <code>generate_key_pair</code>, the other calls <code>encapsulate</code>, and the first "
+                "calls <code>decapsulate</code>. Each function is proved to return what a definition written from the X-Wing draft says. That both sides "
+                "get the same secret is tested and not proved. You bring the random bytes. The library has not been audited, so do not "
+                "protect real secrets with it."),
+        body=f"""<h2>Pick the library</h2>
+<p><strong>Use <a href="{CORE}/tree/v0.16.0/xwing">xwing</a> if you can choose.</strong> X-Wing runs two key agreements, X25519 and the post-quantum ML-KEM-768, and hashes both results into one secret. Its authors say that, if the hash function SHA-3 is secure, it is enough that one of the two is. Nothing here proves that.</p>
+<p><strong>X-Wing is still a draft.</strong> The library follows version 11 of an <a href="https://www.ietf.org/archive/id/draft-connolly-cfrg-xwing-kem-11.txt">Internet-Draft</a>, of 23 September 2026. A later version can give other keys, ciphertexts or secrets. Both sides need the same version, so do not keep keys that have to work for years.</p>
+<p><strong>Use <a href="{CORE}/tree/v0.16.0/mlkem">mlkem</a> if a protocol asks for ML-KEM-768 itself</strong>, or if it joins ML-KEM-768 with X25519 in its own way, as TLS does. ML-KEM is in <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>, a NIST standard of August 2024. We advise against ML-KEM without a second key agreement, because then a mistake in it can give the secret away.</p>
+
+<h2>The three steps</h2>
+<ol>
+  <li><strong>The receiver makes a key pair.</strong> <code>generate_key_pair</code> takes a seed and returns the public key. The seed is the secret key. Keep it, and send the public key.</li>
+  <li><strong>The sender makes a secret.</strong> <code>encapsulate</code> takes the public key and random bytes. It returns the secret and writes a ciphertext. Send the ciphertext, and keep the secret.</li>
+  <li><strong>The receiver finds the secret.</strong> <code>decapsulate</code> takes the seed and the ciphertext, and returns the secret.</li>
+</ol>
+<p>These are the sizes in bytes:</p>
+<ul>
+  <li><strong>xwing:</strong> a seed of 32, a public key of 1216, 64 random bytes for the sender, a ciphertext of 1120 and a secret of 32.</li>
+  <li><strong>mlkem:</strong> two seeds of 32, a public key of 1184, a secret key of 2400, 32 random bytes for the sender, a ciphertext of 1088 and a secret of 32. Step 1 is called <code>keygen</code> there, and you keep the secret key that it writes.</li>
+</ul>
+<p>The sizes are in the types, so check the length of what arrives before you call a function.</p>
+
+<h2>The code</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.16.0. This is <code>src/lib.rt</code>, with the three steps and a function that makes keys from the secret:</p>
+{code("""use stack_hkdf::{expand, extract};
+use stack_xwing::{decapsulate, encapsulate, generate_key_pair};
+
+ghost { from std.Option use some };
+ghost { use Rattle.stack_hkdf.specs as hkdf };
+ghost { use Rattle.stack_xwing.specs as xwing };
+
+/// Step 1, on the receiving side: the public key for `seed`. The seed is the secret key.
+#[total]
+pub fn public_key(seed: &[u8; 32]) -> Option<[u8; 1216]>
+    ensures made {
+        (public : List ℕ) → result ≡ Some public
+            → xwing.GenerateKeyPairDerand 1008 seed.now ≡ some (seed.now, public)
+    }
+{
+    generate_key_pair(seed)
+}
+
+/// Step 2, on the sending side: a new secret, and the ciphertext to send.
+#[total]
+pub fn send(public: &[u8; 1216], random: &[u8; 64], ciphertext: &mut [u8; 1120]) -> Option<[u8; 32]>
+    ensures shared {
+        (secret : List ℕ) → result ≡ Some secret
+            → xwing.KeyCheck public.now
+                × xwing.EncapsulateDerand 1008 public.now random.now ≡ some (secret, ciphertext.new)
+    }
+    ensures kept { result ≡ None → ciphertext.new ≡ ciphertext.old }
+{
+    encapsulate(public, random, ciphertext)
+}
+
+/// Step 3, on the receiving side: the secret for a ciphertext. A changed ciphertext gives another secret.
+#[total]
+pub fn receive(seed: &[u8; 32], ciphertext: &[u8; 1120]) -> Option<[u8; 32]>
+    ensures shared {
+        (secret : List ℕ) → result ≡ Some secret → xwing.Decapsulate 1008 ciphertext.now seed.now ≡ some secret
+    }
+{
+    decapsulate(seed, ciphertext)
+}
+
+/// A key for one purpose, which `info` names. Both sides call it with the same `info`.
+#[total]
+pub fn key_for(secret: &[u8; 32], info: &[u8]) -> [u8; 32]
+    ensures key { result ≡ hkdf.expand (hkdf.extract [] secret.now) info.now 32 }
+{
+    let mut key = [0u8; 32];
+    expand(&extract(&[], secret), info, &mut key);
+    key
+}""")}
+<p>The <code>ensures</code> clauses say that each answer is the one of the written definition. The number 1008 is a limit that the part about <code>None</code> explains.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "agree",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@rattlestack_core//hkdf:stack_hkdf",
+        "@rattlestack_core//xwing:stack_xwing",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic""")}
+
+<h2>Try it</h2>
+<p>This program plays both sides. It is <code>example/src/main.rt</code>:</p>
+{code("""//! Both sides in one program. It exits with 0 if they agree, and a changed ciphertext gives another secret.
+#![total]
+
+use agree::{public_key, receive, send};
+
+fn main() -> u8 {
+    // Fixed bytes, only for this example. A real program must bring fresh random bytes.
+    let seed = [4u8; 32];
+    let public = match public_key(&seed) {
+        Some(public) => public,
+        None => [0u8; 1216],
+    };
+    let mut ciphertext = [0u8; 1120];
+    let sent = send(&public, &[5u8; 64], &mut ciphertext);
+    let received = receive(&seed, &ciphertext);
+    let agreed = match (sent, received) {
+        (Some(one), Some(other)) => one == other && one[0] == 0x76 && one[31] == 0x0a,
+        _ => false,
+    };
+    // A changed ciphertext gives another secret, and no error.
+    ciphertext[0] ^= 1;
+    let differs = match (sent, receive(&seed, &ciphertext)) {
+        (Some(one), Some(other)) => one != other,
+        _ => false,
+    };
+    if !agreed || !differs { return 1; }
+    0
+}""")}
+<p>It needs its own <code>example/BUILD.bazel</code>, and a copy of the proof file above as <code>example/proofs/Lib.antt</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "run_example",
+    deps = ["//:agree"],
+)""")}
+<p>The program prints nothing. It exits with 0 if both sides have the same secret and the changed ciphertext gave another one, and with 1 if not. For these fixed bytes the secret starts with the byte 0x76 and ends with 0x0a.</p>
+
+<h2>Bring fresh random bytes</h2>
+<p><strong>The library makes no random bytes, and it cannot see whether yours are good.</strong> Whoever knows the seed can open every ciphertext for that key. Whoever knows the sender's 64 bytes knows that secret.</p>
+<ul>
+  <li>Take them from the random generator of your operating system. Never use fixed bytes, a clock or a password.</li>
+  <li>Take 64 new bytes for every call of <code>encapsulate</code>, and a new seed for every key pair.</li>
+  <li>Keep them secret, and never log them. The library does not wipe its copies from memory.</li>
+</ul>
+<p>On Linux, the system call <a href="https://man7.org/linux/man-pages/man2/getrandom.2.html">getrandom</a> gives such bytes. This function needs <code>@rattle//library/std</code> in <code>deps</code>:</p>
+{code("""use std::os::linux;
+
+/// 32 fresh random bytes from the Linux kernel. None if it does not give all of them.
+#[unconfined]
+fn fresh_seed() -> Option<[u8; 32]> {
+    let mut seed = [0u8; 32];
+    if linux::getrandom(&mut seed, 0) == 32 { Some(seed) } else { None }
+}""")}
+<p>For the sender, write 64 in place of 32. If the answer is <code>None</code>, stop. Do not go on with the zeros. FIPS 203 asks for an approved generator with a strength of at least 192 bits for ML-KEM-768. If you have to follow that standard, check that your system's generator is one.</p>
+
+<h2>What None means</h2>
+<p>ML-KEM makes a public matrix from the output of a hash function, which it reads until it has enough numbers. The library stops after 1008 bytes for each entry of the matrix. FIPS 203 says that programs should not have such a limit if they can avoid it. If they do, 840 bytes is the lowest that it allows, and for that it gives a probability of 2<sup>-261</sup> that they are not enough. Nothing here proves that number. In xwing, this is what <code>None</code> means:</p>
+<ul>
+  <li><strong>From <code>generate_key_pair</code>:</strong> the limit was reached. Try again with a new seed.</li>
+  <li><strong>From <code>encapsulate</code>:</strong> the ML-KEM part of the public key is not valid, or the limit was reached. Other random bytes do not help. The receiver has to send another key.</li>
+  <li><strong>From <code>decapsulate</code>:</strong> the limit was reached for this seed. A seed that gave a public key gives a secret for every ciphertext. That is proved.</li>
+</ul>
+
+<h2>A changed ciphertext gives no error</h2>
+<p><strong><code>decapsulate</code> never says that a ciphertext was wrong.</strong> If a byte was changed on the way, the receiver gets another secret, and the answer is <code>Some</code> as always. FIPS 203 demands this of ML-KEM: a program must not tell that the check inside failed.</p>
+<p>So the two sides notice only later, when the first message under the secret does not open. Encrypt that message with a cipher that refuses a wrong key, such as <a href="{CORE}/tree/v0.16.0/aead">aead</a>, and treat a refusal as a failed agreement.</p>
+
+<h2>Make keys from the secret</h2>
+<p>Put the secret through <a href="{CORE}/tree/v0.16.0/hkdf">hkdf</a>, and take one key for each purpose. The function <code>key_for</code> above does that. Give each key its own <code>info</code>, such as <code>b"my protocol v1, sender to receiver"</code> and <code>b"my protocol v1, receiver to sender"</code>. The same <code>info</code> gives the same key again. Both sides have to use the same bytes.</p>
+
+<h2>What it does not do</h2>
+<ul>
+  <li><strong>It does not say who is on the other side.</strong> Anyone can make a secret for a public key. Someone in the middle can put their own public key in place of the right one. Sign the public key, or get it in a way that you trust. The receiver learns nothing about who sent the ciphertext.</li>
+  <li><strong>It encrypts nothing.</strong> You get 32 bytes, and the cipher is up to you.</li>
+  <li><strong>It reads no key files.</strong> The functions take raw bytes, and no certificates.</li>
+</ul>
+
+<h2>What is proved</h2>
+<p>Each of the three functions returns exactly what the <a href="{CORE}/blob/v0.16.0/xwing/specs/Defs.antt">definition</a> says, for every input, and none of them can panic. The definition uses the names and section numbers of the draft. It builds on those of <a href="{CORE}/blob/v0.16.0/mlkem/specs/Defs.antt">mlkem</a>, x25519 and sha3.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>That both sides get the same secret.</strong> Test vectors cover it, among them the three of the draft. It is no theorem. ML-KEM itself can fail here: FIPS 203 gives a rate of 2<sup>-164.8</sup> for ML-KEM-768. Nothing is proved about the curve of X25519 either.</li>
+  <li><strong>Security.</strong> No theorem says that the secret is hard to find, with or without a quantum computer, or that it stays safe if one of the two parts is broken.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="{CORE}/tree/v0.16.0/timing">test</a> runs one compiled build with six values of the sender's random bytes, and compares every jump and every memory address. It does not vary the seed, because the public matrix is made from it, and the time to read the matrix depends on it.</li>
+</ul>
+<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.16.0/xwing">page</a> has every contract and says more about the limits.</p>""",
     ),
     dict(
         slug="check-a-signed-download-with-proved-code",
