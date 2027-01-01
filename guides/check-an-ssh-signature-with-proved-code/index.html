@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Can I check a signed git commit with proved code? · RattleStack</title>
+  <meta name="description" content="A command that checks SSH signatures of files and git commits, with a proof about the whole program.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-an-ssh-signature-with-proved-code/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="Can I check a signed git commit with proved code? · RattleStack">
+  <meta property="og:description" content="A command that checks SSH signatures of files and git commits, with a proof about the whole program.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-an-ssh-signature-with-proved-code/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>Can I check a signed git commit with proved code?</h1>
+        <p class="answer">Yes, on x86-64 Linux, if it was signed with an ssh-ed25519 key. RattleStack's ssh_verify exits with 0 only if the signature is right for the bytes that it read, the key and the namespace. That is proved for the whole program. It has not been audited.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>Get it</h2>
+<p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/ssh_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.14.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+chmod +x ssh_verify-x86_64-linux</code></pre>
+
+<h2>Check a file</h2>
+<p>Sign a file with OpenSSH, then check it. The three arguments are the line of the public key, the namespace and the text of the signature.</p>
+<pre><code>ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n file notes.txt
+./ssh_verify-x86_64-linux &quot;$(cat ~/.ssh/id_ed25519.pub)&quot; file &quot;$(cat notes.txt.sig)&quot; &lt; notes.txt
+echo $?   # 0 if the signature is right</code></pre>
+
+<h2>Check a git commit</h2>
+<p>Git signs the commit without its <code>gpgsig</code> header, in the namespace <code>git</code>. These lines take the two apart for the commit <code>HEAD</code>. They need <code>perl</code>. Put the line of the signer's public key in <code>signer.pub</code>.</p>
+<pre><code>commit=$(git rev-parse HEAD)
+header=&#x27;\A((?:.+\n)*?)gpgsig (.*\n(?: .*\n)*)&#x27;
+signature=$(git cat-file commit &quot;$commit&quot; |
+  perl -0777 -ne &quot;if (/$header/) { \$s = \$2; \$s =~ s/^ //mg; print \$s }&quot;)
+git cat-file commit &quot;$commit&quot; | perl -0777 -pe &quot;s/$header/\$1/&quot; |
+  ./ssh_verify-x86_64-linux &quot;$(cat signer.pub)&quot; git &quot;$signature&quot;</code></pre>
+
+<h2>What is proved</h2>
+<ul>
+  <li><strong>Exit code 0:</strong> All of standard input was read and no read failed. The third argument is a signature of exactly those bytes, by that key, for that namespace.</li>
+  <li><strong>Exit code 1:</strong> All of it was read, and the signature is not right.</li>
+  <li><strong>Codes 2 to 5</strong> mean wrong arguments, a failed read, a line that is no Ed25519 key, or a namespace of the wrong length. Each comes with a message.</li>
+</ul>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Whose key it is.</strong> Get the public key from a place you trust.</li>
+  <li><strong>The shell lines.</strong> They are tested against <code>git verify-commit</code>, and the proof does not cover them.</li>
+  <li><strong>What the commit contains.</strong> The signature covers the commit object, which names its files and parents by hash. Nothing here looks at those.</li>
+  <li><strong>That Ed25519 is hard to forge.</strong> The proof is about the code.</li>
+</ul>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.14.0/sshsig#what-is-accepted">library's page</a> lists each case where its answer differs from <code>ssh-keygen</code>. Nobody has audited the program.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
