@@ -41,9 +41,9 @@
     </div>
     <div class="wrap prose">
 <h2>Pick the library</h2>
-<p><strong>Use <a href="https://github.com/rattle-stack/core/tree/v0.16.0/xwing">xwing</a> if you can choose.</strong> X-Wing runs two key agreements, X25519 and the post-quantum ML-KEM-768, and hashes both results into one secret. Its authors say that, if the hash function SHA-3 is secure, it is enough that one of the two is. Nothing here proves that.</p>
+<p><strong>Use <a href="https://github.com/rattle-stack/core/tree/v0.17.0/xwing">xwing</a> if you can choose.</strong> X-Wing runs two key agreements, X25519 and the post-quantum ML-KEM-768, and hashes both results into one secret. Its authors say that, if the hash function SHA-3 is secure, it is enough that one of the two is. Nothing here proves that.</p>
 <p><strong>X-Wing is still a draft.</strong> The library follows version 11 of an <a href="https://www.ietf.org/archive/id/draft-connolly-cfrg-xwing-kem-11.txt">Internet-Draft</a>, of 23 September 2026. A later version can give other keys, ciphertexts or secrets. Both sides need the same version, so do not keep keys that have to work for years.</p>
-<p><strong>Use <a href="https://github.com/rattle-stack/core/tree/v0.16.0/mlkem">mlkem</a> if a protocol asks for ML-KEM-768 itself</strong>, or if it joins ML-KEM-768 with X25519 in its own way, as TLS does. ML-KEM is in <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>, a NIST standard of August 2024. We advise against ML-KEM without a second key agreement, because then a mistake in it can give the secret away.</p>
+<p><strong>Use <a href="https://github.com/rattle-stack/core/tree/v0.17.0/mlkem">mlkem</a> if a protocol asks for ML-KEM-768 itself</strong>, or if it joins ML-KEM-768 with X25519 in its own way, as TLS does. ML-KEM is in <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>, a NIST standard of August 2024. We advise against ML-KEM without a second key agreement, because then a mistake in it can give the secret away.</p>
 
 <h2>The three steps</h2>
 <ol>
@@ -195,10 +195,10 @@ fn fresh_seed() -&gt; Option&lt;[u8; 32]&gt; {
 
 <h2>A changed ciphertext gives no error</h2>
 <p><strong><code>decapsulate</code> never says that a ciphertext was wrong.</strong> If a byte was changed on the way, the receiver gets another secret, and the answer is <code>Some</code> as always. FIPS 203 demands this of ML-KEM: a program must not tell that the check inside failed.</p>
-<p>So the two sides notice only later, when the first message under the secret does not open. Encrypt that message with a cipher that refuses a wrong key, such as <a href="https://github.com/rattle-stack/core/tree/v0.16.0/aead">aead</a>, and treat a refusal as a failed agreement.</p>
+<p>So the two sides notice only later, when the first message under the secret does not open. Encrypt that message with a cipher that refuses a wrong key, such as <a href="https://github.com/rattle-stack/core/tree/v0.17.0/aead">aead</a>, and treat a refusal as a failed agreement.</p>
 
 <h2>Make keys from the secret</h2>
-<p>Put the secret through <a href="https://github.com/rattle-stack/core/tree/v0.16.0/hkdf">hkdf</a>, and take one key for each purpose. The function <code>key_for</code> above does that. Give each key its own <code>info</code>, such as <code>b"my protocol v1, sender to receiver"</code> and <code>b"my protocol v1, receiver to sender"</code>. The same <code>info</code> gives the same key again. Both sides have to use the same bytes.</p>
+<p>Put the secret through <a href="https://github.com/rattle-stack/core/tree/v0.17.0/hkdf">hkdf</a>, and take one key for each purpose. The function <code>key_for</code> above does that. Give each key its own <code>info</code>, such as <code>b"my protocol v1, sender to receiver"</code> and <code>b"my protocol v1, receiver to sender"</code>. The same <code>info</code> gives the same key again. Both sides have to use the same bytes.</p>
 
 <h2>What it does not do</h2>
 <ul>
@@ -208,15 +208,15 @@ fn fresh_seed() -&gt; Option&lt;[u8; 32]&gt; {
 </ul>
 
 <h2>What is proved</h2>
-<p>Each of the three functions returns exactly what the <a href="https://github.com/rattle-stack/core/blob/v0.16.0/xwing/specs/Defs.antt">definition</a> says, for every input, and none of them can panic. The definition uses the names and section numbers of the draft. It builds on those of <a href="https://github.com/rattle-stack/core/blob/v0.16.0/mlkem/specs/Defs.antt">mlkem</a>, x25519 and sha3.</p>
+<p>Each of the three functions returns exactly what the <a href="https://github.com/rattle-stack/core/blob/v0.17.0/xwing/specs/Defs.antt">definition</a> says, for every input, and none of them can panic. The definition uses the names and section numbers of the draft. It builds on those of <a href="https://github.com/rattle-stack/core/blob/v0.17.0/mlkem/specs/Defs.antt">mlkem</a>, x25519 and sha3.</p>
 
 <h2>What is not proved</h2>
 <ul>
   <li><strong>That both sides get the same secret.</strong> Test vectors cover it, among them the three of the draft. It is no theorem. ML-KEM itself can fail here: FIPS 203 gives a rate of 2<sup>-164.8</sup> for ML-KEM-768. Nothing is proved about the curve of X25519 either.</li>
   <li><strong>Security.</strong> No theorem says that the secret is hard to find, with or without a quantum computer, or that it stays safe if one of the two parts is broken.</li>
-  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="https://github.com/rattle-stack/core/tree/v0.16.0/timing">test</a> runs one compiled build with six values of the sender's random bytes, and compares every jump and every memory address. It does not vary the seed, because the public matrix is made from it, and the time to read the matrix depends on it.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="https://github.com/rattle-stack/core/tree/v0.17.0/timing">test</a> runs one compiled build with six values of the sender's random bytes, and compares every jump and every memory address. It does not vary the seed, because the public matrix is made from it, and the time to read the matrix depends on it.</li>
 </ul>
-<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="https://github.com/rattle-stack/core/tree/v0.16.0/xwing">page</a> has every contract and says more about the limits.</p>
+<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="https://github.com/rattle-stack/core/tree/v0.17.0/xwing">page</a> has every contract and says more about the limits.</p>
     </div>
   </main>
   <footer>

@@ -42,11 +42,11 @@
     <div class="wrap prose">
 <h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/minisign_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_verify-x86_64-linux</code></pre>
-<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.16.0/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
+<p>You can also <a href="https://github.com/rattle-stack/core/tree/v0.17.0/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
 
 <h2>Check a Zig release</h2>
 <pre><code>curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz
@@ -62,7 +62,7 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
   <li><strong>No early output:</strong> nothing is printed before everything has passed.</li>
   <li><strong>Exit codes 1 and 2:</strong> each has its own promise, so a failed read is never reported as a bad signature.</li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.16.0/examples/minisign">contract is on <code>main</code></a>. Core's public checks also run the command on that Zig release and compare its answers with the <code>minisign</code> program.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.17.0/examples/minisign">contract is on <code>main</code></a>. Core's public checks also run the command on that Zig release and compare its answers with the <code>minisign</code> program.</p>
 
 <h2>What is not proved</h2>
 <ul>

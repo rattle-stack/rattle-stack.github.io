@@ -49,14 +49,14 @@
 
 <h2>Get the command</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/log_check-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/log_check-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x log_check-x86_64-linux</code></pre>
 
 <h2>Check a real entry</h2>
 <p>Core's tests have a recorded answer of sum.golang.org for the module <code>rsc.io/quote</code> v1.5.2: the entry, its number, the hashes and the checkpoint.</p>
-<pre><code>curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.16.0/checkpoint/tests/vectors/gosumdb.json</code></pre>
+<pre><code>curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.17.0/checkpoint/tests/vectors/gosumdb.json</code></pre>
 <p>Go's server does not hand out proof files, so these lines put the parts into <a href="https://c2sp.org/tlog-proof">the format</a> that the command reads. They need Python 3.</p>
 <pre><code>python3 - &lt;&lt;&#x27;END&#x27;
 import base64, json
@@ -104,7 +104,7 @@ echo $?</code></pre>
   <li><strong>Exit code 1:</strong> the hashes do not lead to the root. An honest proof never gets this answer.</li>
   <li><strong>The other codes</strong> each have their own promise, so a failed read is never reported as a missing entry.</li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.16.0/examples/log_check">contract is on <code>main</code></a>.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.17.0/examples/log_check">contract is on <code>main</code></a>.</p>
 
 <h2>What it cannot show</h2>
 <ul>

@@ -42,8 +42,8 @@
     <div class="wrap prose">
 <h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/ssh_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+<pre><code>curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/ssh_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x ssh_verify-x86_64-linux</code></pre>
 
@@ -76,7 +76,7 @@ git cat-file commit &quot;$commit&quot; | perl -0777 -pe &quot;s/$header/\$1/&qu
   <li><strong>What the commit contains.</strong> The signature covers the commit object, which names its files and parents by hash. Nothing here looks at those.</li>
   <li><strong>That Ed25519 is hard to forge.</strong> The proof is about the code.</li>
 </ul>
-<p>The <a href="https://github.com/rattle-stack/core/tree/v0.16.0/sshsig#what-is-accepted">library's page</a> lists each case where its answer differs from <code>ssh-keygen</code>. Nobody has audited the program.</p>
+<p>The <a href="https://github.com/rattle-stack/core/tree/v0.17.0/sshsig#what-is-accepted">library's page</a> lists each case where its answer differs from <code>ssh-keygen</code>. Nobody has audited the program.</p>
     </div>
   </main>
   <footer>

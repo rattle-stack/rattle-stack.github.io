@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.14.0"
-CORE_VERSION = "0.16.0"
+CORE_VERSION = "0.17.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.16.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All fifty-eight libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All sixty libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -246,8 +246,8 @@ for a published library with contracts and proofs. Show me the dependency change
         slug="cryptography-in-rattle",
         question="Which cryptography libraries exist for Rattle?",
         summary="Signatures, hashes, authenticated encryption, key derivation and X25519 with proved output, and what the proofs leave out.",
-        answer=("RattleStack Core has thirty-five: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
-                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, the key sets and signed tokens that go with them, stored password strings, passkey registrations and logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
+        answer=("RattleStack Core has thirty-seven: SHA-256, SHA-512, SHA-3, BLAKE2b, BLAKE2s, HMAC, HKDF, SipHash, tag comparison, ChaCha20, "
+                "Poly1305, ChaCha20-Poly1305, X25519, Ed25519, HPKE, minisign and SSH signature files, the X25519 part of the age file format, Argon2id, scrypt with PBKDF2, Merkle tree proofs, signed log checkpoints, Shamir's secret sharing, one-time login codes, age files with a passphrase, JSON Web Tokens, PASETO tokens, webhook signatures, the key sets and signed tokens that go with them, stored password strings, passkey registrations and logins, ECDSA on P-256, the post-quantum ML-DSA and ML-KEM-768, and X-Wing, which joins ML-KEM-768 with X25519. Each is proved to return what its written definition says. None has been audited, "
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
@@ -338,8 +338,8 @@ let ok = combine(&[1, 2, 7], &rows, &mut secret_again);""")}
                 "right for the bytes that it read, the key and the namespace. That is proved for the whole program. It has not been audited."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/ssh_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/ssh_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x ssh_verify-x86_64-linux""")}
 
@@ -925,7 +925,7 @@ pub ruleset default_tactic = (with_elements)""")}
 <p>This step reads a key. It does not check the registration that the key came in.</p>
 
 <h2>Which mistakes this rules out</h2>
-<p>The contract says that a login is accepted exactly if a <a href="{CORE}/blob/v0.16.0/passkey/specs/Defs.antt">written definition</a>, <code>Accepted</code>, holds. The names in brackets are the lines of the definition that such a login breaks.</p>
+<p>The contract says that a login is accepted exactly if a <a href="{CORE}/blob/v0.17.0/passkey/specs/Defs.antt">written definition</a>, <code>Accepted</code>, holds. The names in brackets are the lines of the definition that such a login breaks.</p>
 <ul>
   <li><strong>A wrong signature</strong> (<code>signed</code>). It has to be right for your stored key and for all bytes of both pieces of data.</li>
   <li><strong>An answer to another challenge</strong> (<code>challenge</code>). It has to be the one that you pass.</li>
@@ -960,7 +960,7 @@ pub ruleset default_tactic = (with_elements)""")}
   <li><strong>Timing.</strong> The proofs cover the output, not how long it takes.</li>
   <li><strong>Other keys.</strong> RS256, ES384, ES512 and Ed448 are not in the library, so a passkey with such a key cannot log in.</li>
 </ul>
-<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.16.0/passkey">page</a> has every rule, and each place where it is stricter than the standard.</p>""",
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.17.0/passkey">page</a> has every rule, and each place where it is stricter than the standard.</p>""",
     ),
     dict(
         slug="check-that-an-entry-is-in-a-public-log",
@@ -977,14 +977,14 @@ pub ruleset default_tactic = (with_elements)""")}
 
 <h2>Get the command</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/log_check-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/log_check-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x log_check-x86_64-linux""")}
 
 <h2>Check a real entry</h2>
 <p>Core's tests have a recorded answer of sum.golang.org for the module <code>rsc.io/quote</code> v1.5.2: the entry, its number, the hashes and the checkpoint.</p>
-{code("""curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.16.0/checkpoint/tests/vectors/gosumdb.json""")}
+{code("""curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.17.0/checkpoint/tests/vectors/gosumdb.json""")}
 <p>Go's server does not hand out proof files, so these lines put the parts into <a href="https://c2sp.org/tlog-proof">the format</a> that the command reads. They need Python 3.</p>
 {code(r"""python3 - <<'END'
 import base64, json
@@ -1134,7 +1134,7 @@ pub ruleset default_tactic = (with_elements)""")}
 
 <h2>Try it</h2>
 <p>Core's tests have published signatures. These lines take one from the <a href="https://github.com/C2SP/wycheproof">Wycheproof</a> project and write its three parts to files. They need Python 3.</p>
-{code("""curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.16.0/mldsa/tests/vectors.json""")}
+{code("""curl -fLO https://raw.githubusercontent.com/rattle-stack/core/v0.17.0/mldsa/tests/vectors.json""")}
 {code("""python3 - <<'END'
 import json
 
@@ -1189,7 +1189,7 @@ refused
   <li><strong>That every signature made by the standard's signer is accepted.</strong> Published test signatures cover it.</li>
   <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. Nothing in a check is secret.</li>
 </ul>
-<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.16.0/mldsa">page</a> says more about the limits, and the <a href="{CORE}/blob/v0.16.0/mldsa/specs/Defs.antt">definition</a> uses the names and algorithm numbers of the standard.</p>""",
+<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.17.0/mldsa">page</a> says more about the limits, and the <a href="{CORE}/blob/v0.17.0/mldsa/specs/Defs.antt">definition</a> uses the names and algorithm numbers of the standard.</p>""",
     ),
     dict(
         slug="agree-on-a-post-quantum-secret-with-proved-code",
@@ -1200,9 +1200,9 @@ refused
                 "get the same secret is tested and not proved. You bring the random bytes. The library has not been audited, so do not "
                 "protect real secrets with it."),
         body=f"""<h2>Pick the library</h2>
-<p><strong>Use <a href="{CORE}/tree/v0.16.0/xwing">xwing</a> if you can choose.</strong> X-Wing runs two key agreements, X25519 and the post-quantum ML-KEM-768, and hashes both results into one secret. Its authors say that, if the hash function SHA-3 is secure, it is enough that one of the two is. Nothing here proves that.</p>
+<p><strong>Use <a href="{CORE}/tree/v0.17.0/xwing">xwing</a> if you can choose.</strong> X-Wing runs two key agreements, X25519 and the post-quantum ML-KEM-768, and hashes both results into one secret. Its authors say that, if the hash function SHA-3 is secure, it is enough that one of the two is. Nothing here proves that.</p>
 <p><strong>X-Wing is still a draft.</strong> The library follows version 11 of an <a href="https://www.ietf.org/archive/id/draft-connolly-cfrg-xwing-kem-11.txt">Internet-Draft</a>, of 23 September 2026. A later version can give other keys, ciphertexts or secrets. Both sides need the same version, so do not keep keys that have to work for years.</p>
-<p><strong>Use <a href="{CORE}/tree/v0.16.0/mlkem">mlkem</a> if a protocol asks for ML-KEM-768 itself</strong>, or if it joins ML-KEM-768 with X25519 in its own way, as TLS does. ML-KEM is in <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>, a NIST standard of August 2024. We advise against ML-KEM without a second key agreement, because then a mistake in it can give the secret away.</p>
+<p><strong>Use <a href="{CORE}/tree/v0.17.0/mlkem">mlkem</a> if a protocol asks for ML-KEM-768 itself</strong>, or if it joins ML-KEM-768 with X25519 in its own way, as TLS does. ML-KEM is in <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>, a NIST standard of August 2024. We advise against ML-KEM without a second key agreement, because then a mistake in it can give the secret away.</p>
 
 <h2>The three steps</h2>
 <ol>
@@ -1354,10 +1354,10 @@ fn fresh_seed() -> Option<[u8; 32]> {
 
 <h2>A changed ciphertext gives no error</h2>
 <p><strong><code>decapsulate</code> never says that a ciphertext was wrong.</strong> If a byte was changed on the way, the receiver gets another secret, and the answer is <code>Some</code> as always. FIPS 203 demands this of ML-KEM: a program must not tell that the check inside failed.</p>
-<p>So the two sides notice only later, when the first message under the secret does not open. Encrypt that message with a cipher that refuses a wrong key, such as <a href="{CORE}/tree/v0.16.0/aead">aead</a>, and treat a refusal as a failed agreement.</p>
+<p>So the two sides notice only later, when the first message under the secret does not open. Encrypt that message with a cipher that refuses a wrong key, such as <a href="{CORE}/tree/v0.17.0/aead">aead</a>, and treat a refusal as a failed agreement.</p>
 
 <h2>Make keys from the secret</h2>
-<p>Put the secret through <a href="{CORE}/tree/v0.16.0/hkdf">hkdf</a>, and take one key for each purpose. The function <code>key_for</code> above does that. Give each key its own <code>info</code>, such as <code>b"my protocol v1, sender to receiver"</code> and <code>b"my protocol v1, receiver to sender"</code>. The same <code>info</code> gives the same key again. Both sides have to use the same bytes.</p>
+<p>Put the secret through <a href="{CORE}/tree/v0.17.0/hkdf">hkdf</a>, and take one key for each purpose. The function <code>key_for</code> above does that. Give each key its own <code>info</code>, such as <code>b"my protocol v1, sender to receiver"</code> and <code>b"my protocol v1, receiver to sender"</code>. The same <code>info</code> gives the same key again. Both sides have to use the same bytes.</p>
 
 <h2>What it does not do</h2>
 <ul>
@@ -1367,15 +1367,15 @@ fn fresh_seed() -> Option<[u8; 32]> {
 </ul>
 
 <h2>What is proved</h2>
-<p>Each of the three functions returns exactly what the <a href="{CORE}/blob/v0.16.0/xwing/specs/Defs.antt">definition</a> says, for every input, and none of them can panic. The definition uses the names and section numbers of the draft. It builds on those of <a href="{CORE}/blob/v0.16.0/mlkem/specs/Defs.antt">mlkem</a>, x25519 and sha3.</p>
+<p>Each of the three functions returns exactly what the <a href="{CORE}/blob/v0.17.0/xwing/specs/Defs.antt">definition</a> says, for every input, and none of them can panic. The definition uses the names and section numbers of the draft. It builds on those of <a href="{CORE}/blob/v0.17.0/mlkem/specs/Defs.antt">mlkem</a>, x25519 and sha3.</p>
 
 <h2>What is not proved</h2>
 <ul>
   <li><strong>That both sides get the same secret.</strong> Test vectors cover it, among them the three of the draft. It is no theorem. ML-KEM itself can fail here: FIPS 203 gives a rate of 2<sup>-164.8</sup> for ML-KEM-768. Nothing is proved about the curve of X25519 either.</li>
   <li><strong>Security.</strong> No theorem says that the secret is hard to find, with or without a quantum computer, or that it stays safe if one of the two parts is broken.</li>
-  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="{CORE}/tree/v0.16.0/timing">test</a> runs one compiled build with six values of the sender's random bytes, and compares every jump and every memory address. It does not vary the seed, because the public matrix is made from it, and the time to read the matrix depends on it.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="{CORE}/tree/v0.17.0/timing">test</a> runs one compiled build with six values of the sender's random bytes, and compares every jump and every memory address. It does not vary the seed, because the public matrix is made from it, and the time to read the matrix depends on it.</li>
 </ul>
-<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.16.0/xwing">page</a> has every contract and says more about the limits.</p>""",
+<p>Rattle is a research toolchain. Nobody has audited the library, and there is no independent review. Its <a href="{CORE}/tree/v0.17.0/xwing">page</a> has every contract and says more about the limits.</p>""",
     ),
     dict(
         slug="check-a-signed-download-with-proved-code",
@@ -1385,8 +1385,8 @@ fn fresh_seed() -> Option<[u8; 32]> {
                 "read. That is proved for the whole program, from its arguments to its exit code. It has not been audited."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/minisign_verify-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/minisign_verify-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_verify-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign#build">build it from source</a>, which checks the proof on your own machine.</p>
@@ -1418,13 +1418,13 @@ curl -O https://ziglang.org/download/0.17.1/zig-0.17.1.tar.xz.minisig
         slug="sign-a-file-with-proved-code",
         question="Can I sign a file with proved code?",
         summary="A command that signs files for minisign, and is proved to write only a signature that verifies.",
-        answer=("Yes, on x86-64 Linux, with a minisign Ed25519 key that has no password. RattleStack's minisign_sign checks its own "
+        answer=("Yes, on x86-64 Linux, with a minisign Ed25519 key, with or without a password. RattleStack's minisign_sign checks its own "
                 "signature before it writes it, and that is proved for the whole program. It has not been audited, so do not "
                 "sign releases that people rely on with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/minisign_sign-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/minisign_sign-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x minisign_sign-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign_sign#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -1437,18 +1437,25 @@ echo hello > hello.txt
 minisign -V -p minisign.pub -m hello.txt""")}
 <p>The newest minisign makes another type of key unless you add <code>-E</code>. The program reads only the Ed25519 type. <a href="../check-a-signed-download-with-proved-code/">minisign_verify</a> accepts the signature too.</p>
 
+<h2>Use a key with a password</h2>
+<p>Without <code>-W</code>, minisign protects the key with a password. Give that password on descriptor 4, on one line. In bash, these lines ask for it, so it is in no file and no argument:</p>
+{code("""read -rsp 'Password: ' p; echo >&2
+./minisign_sign-x86_64-linux "version 1" 3< minisign.key 4< <(printf %s "$p") < hello.txt > hello.txt.minisig
+unset p""")}
+<p><strong>This needs about 1 GiB of memory,</strong> because minisign makes each guess of a password that expensive. With a wrong password, the program writes no signature, says so on standard error and exits with 4. This works from Core 0.17.0 on.</p>
+
 <h2>What is proved</h2>
 <ul>
   <li><strong>Exit code 0:</strong> the key and the whole file were read, and one signature file was written: the one that the format gives for that key, that file and that comment.</li>
   <li><strong>The signature verifies</strong> with the public key that belongs to the secret key, by the same definition that minisign_verify is proved against. This assumes nothing about the curve, because the program checks before it writes.</li>
-  <li><strong>At every moment,</strong> also if the program is stopped halfway: it has only read, or it is writing that file.</li>
+  <li><strong>At every moment,</strong> also if the program is stopped halfway: it has only read, or it is writing that file, or a message on standard error.</li>
 </ul>
 <p>The <a href="{CORE}/tree/v{CORE_VERSION}/examples/minisign_sign">contract is on <code>main</code></a>. Core's public checks also compare its files with the ones that minisign makes for the same keys. They are the same, byte for byte.</p>
 
 <h2>What is not proved</h2>
 <ul>
   <li><strong>Security.</strong> That signatures are hard to forge is an assumption.</li>
-  <li><strong>Timing and memory.</strong> The program does not erase the key from memory.</li>
+  <li><strong>Timing and memory.</strong> The program does not erase the key or the password from memory. Which memory it reads while it checks a password depends on the password, by design.</li>
   <li><strong>Your key file.</strong> Without a password, anyone who can read it can sign as you.</li>
 </ul>""",
     ),
@@ -1461,8 +1468,8 @@ minisign -V -p minisign.pub -m hello.txt""")}
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/age_decrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/age_decrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_decrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -1503,8 +1510,8 @@ echo hello | age -r "$(age-keygen -y key.txt)" > hello.age
                 "protect real secrets with it."),
         body=f"""<h2>Get it</h2>
 <p>The program is one file for x86-64 Linux on a processor with AVX2. Core's public checks built it, proved it and tested it.</p>
-{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/age_encrypt-x86_64-linux
-curl -fLO https://github.com/rattle-stack/core/releases/download/v0.16.0/SHA256SUMS
+{code("""curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/age_encrypt-x86_64-linux
+curl -fLO https://github.com/rattle-stack/core/releases/download/v0.17.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 chmod +x age_encrypt-x86_64-linux""")}
 <p>You can also <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_encrypt#build-and-test">build it from source</a>, which checks the proof on your own machine.</p>
@@ -1633,7 +1640,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): fifty-eight libraries built with their proofs",
+              f"- [Core]({CORE}): sixty libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
