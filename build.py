@@ -251,7 +251,7 @@ for a published library with contracts and proofs. Show me the dependency change
                 "so do not protect real secrets with them."),
         body=f"""<h2>Pick one</h2>
 <ul>
-  <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It accepts exactly the right tag and leaves a refused message unchanged. For a format that asks for AES-GCM there is <a href="{CORE}/tree/v{CORE_VERSION}/aesgcm">aesgcm</a>. It computes AES without tables, which makes it slower.</li>
+  <li><strong>Encrypt a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a>, ChaCha20-Poly1305 from RFC 8439. It accepts exactly the right tag and leaves a refused message unchanged. For a format that asks for AES-GCM there is <a href="{CORE}/tree/v{CORE_VERSION}/aesgcm">aesgcm</a>. It computes AES without tables, which makes it slower. <a href="../encrypt-with-aes-gcm-in-proved-code/">A guide</a> has two small programs and says how to choose the nonce.</li>
   <li><strong>Agree on a secret:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/x25519">x25519</a>, from RFC 7748. Put the result through hkdf before you use it as a key. <a href="{CORE}/tree/v{CORE_VERSION}/examples/sealed">This example</a> joins it with hkdf and aead to send one encrypted message.</li>
   <li><strong>Sign a message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/ed25519">ed25519</a>, from RFC 8032. Its test vectors cover that a signature it makes is accepted. That is not a theorem, because it needs the mathematics of the curve.</li>
   <li><strong>Check an ECDSA signature:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/p256">p256</a>, for the curve P-256, from FIPS 186-5. It does not sign.</li>
@@ -644,6 +644,286 @@ pub fn from_standard(
   <li><strong>That the definition fits what the services do.</strong> The tests have published signatures of all three schemes.</li>
 </ul>
 <p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.18.0/webhook">page</a> has every rule and every contract.</p>""",
+    ),
+    dict(
+        slug="encrypt-with-aes-gcm-in-proved-code",
+        question="How do I encrypt with AES-GCM in proved code?",
+        summary="Two small Rattle programs that encrypt and open a message with AES-256-GCM, how to choose the nonce, and a check against Python.",
+        answer=("Call <code>seal_256</code> and <code>open_256</code> from RattleStack Core's aesgcm library, which is in Core from version 0.18.0. "
+                "They are proved to return what a written definition of AES-256-GCM says. Never use a nonce twice with the same key, and check the flag that they return. "
+                "The library has not been audited, so do not protect real secrets with it."),
+        body=f"""<h2>Is it the right one for you?</h2>
+<ul>
+  <li><strong>Use it</strong> if a file format, a protocol or a partner asks for AES-GCM.</li>
+  <li><strong>Use Core's <a href="{CORE}/tree/v{CORE_VERSION}/aead">aead</a></strong> if both sides are yours. It is ChaCha20-Poly1305, and its <code>seal</code> and <code>open</code> take the same arguments. It is made for plain code, so it is faster here. The rule about the nonce below is the same.</li>
+  <li><strong>Use neither for a lot of data.</strong> Many processors have instructions for AES, and this library does not use them.</li>
+</ul>
+<p>We measured this on one machine, a Mac that translates programs for x86-64, so take the numbers as a rough guide. To encrypt 4 MiB four times took 3.8 seconds with aesgcm and 0.1 seconds with aead. OpenSSL uses the AES instructions, and its own speed test gave about 3.6 GB per second for AES-256-GCM in the same place.</p>
+
+<h2>What goes in</h2>
+<ul>
+  <li><strong>The key:</strong> 32 secret random bytes that both sides have.</li>
+  <li><strong>The nonce:</strong> 12 bytes, different for every message under one key. It is not secret. The receiver needs it, so send it with the message.</li>
+  <li><strong>The header:</strong> bytes that are not encrypted, but protected against changes. The standard calls them additional authenticated data. An empty header is fine.</li>
+  <li><strong>The message.</strong> It is encrypted in place, and keeps its length.</li>
+</ul>
+<p>Out comes a tag of 16 bytes. The receiver needs it to see whether anything was changed.</p>
+
+<h2>A program that encrypts</h2>
+<p>First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.18.0. This is <code>src/main.rt</code>:</p>
+{code("""//! gcm_seal KEY NONCE HEADER MESSAGE SEALED
+//!
+//! HEADER is text. The others are paths of files. SEALED is written: the ciphertext, then the tag.
+
+use stack_aesgcm::seal_256;
+
+ghost { from Rattle.stack_aesgcm.specs.Defs use AES-256 as AES_256, Allowed, GCM-AE as GCM_AE };
+
+/// Encrypt `data` in place, and return the tag. None if the message or the header is too long.
+#[total]
+fn seal(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], data: &mut [u8]) -> Option<[u8; 16]>
+    ensures yes {
+        (tag : List ℕ) → result ≡ Some tag
+            → (data.new , tag) ≡ GCM_AE (AES_256 key.now) nonce.now data.old header.now
+    }
+    ensures no { result ≡ None → Allowed header.now data.old → ⊥ }
+    ensures kept { result ≡ None → data.new ≡ data.old }
+{
+    let (tag, sealed) = seal_256(key, nonce, header, data);
+    if sealed { Some(tag) } else { None }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next() else { return 2; };
+    let Some(key) = arguments.next() else { return 2; };
+    let Some(nonce) = arguments.next() else { return 2; };
+    let Some(header) = arguments.next() else { return 2; };
+    let Some(message) = arguments.next() else { return 2; };
+    let Some(out) = arguments.next() else { return 2; };
+    let Ok(key) = std::fs::read(key) else { return 2; };
+    let Ok(key) = <[u8; 32]>::try_from(key.as_slice()) else { return 2; };
+    let Ok(nonce) = std::fs::read(nonce) else { return 2; };
+    let Ok(nonce) = <[u8; 12]>::try_from(nonce.as_slice()) else { return 2; };
+    let Ok(mut data) = std::fs::read(message) else { return 2; };
+    let Some(tag) = seal(&key, &nonce, header.as_bytes(), &mut data) else {
+        println!("too long");
+        return 1;
+    };
+    data.extend_from_slice(&tag);
+    if std::fs::write(out, &data).is_err() {
+        return 2;
+    }
+    println!("sealed");
+    0
+}""")}
+<p>The contract of <code>seal</code> has three clauses:</p>
+<ul>
+  <li><strong><code>yes</code>:</strong> if you get a tag, then <code>data</code> and the tag are exactly what the standard's encryption gives for this key, nonce, message and header. <code>GCM-AE</code> is the name in the standard.</li>
+  <li><strong><code>no</code>:</strong> you get <code>None</code> only if the message or the header is longer than the standard allows. The limit for a message is 2<sup>36</sup> - 32 bytes, which is almost 64 GiB.</li>
+  <li><strong><code>kept</code>:</strong> after <code>None</code>, <code>data</code> is as it was.</li>
+</ul>
+<p><strong>So after <code>None</code>, <code>data</code> still holds the message that nobody should read.</strong> <code>seal_256</code> returns the tag and a flag, and the flag is false in this case. Check it before you send anything.</p>
+<p><code>main</code> has no contract. It reads the files and puts the tag after the ciphertext. This is <code>BUILD.bazel</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "gcm_seal",
+    deps = [
+        "@rattle//library/std",
+        "@rattlestack_core//aesgcm:stack_aesgcm",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+
+<h2>What if you forget the flag?</h2>
+<p>We changed the body of <code>seal</code> to this line, which throws the flag away:</p>
+{code("""    Some(seal_256(key, nonce, header, data).0)""")}
+<p>The prover refused it at the clause <code>yes</code>. Its answer starts with:</p>
+{code("""error: `seal` has goals that its tactic doesn't prove""")}
+<p>The goal is false. For a message that is too long, this version gives a tag of zeros, and <code>data</code> is not encrypted. A test would need a message of about 64 GiB to find that.</p>
+
+<h2>A program that opens</h2>
+<p>It is a second project with the same two other files, and the name <code>gcm_open</code> in <code>BUILD.bazel</code>:</p>
+{code("""//! gcm_open KEY NONCE HEADER SEALED
+//!
+//! HEADER is text. The others are paths of files. SEALED holds the ciphertext, then the tag.
+
+use stack_aesgcm::open_256;
+
+ghost { from Rattle.stack_aesgcm.specs.Defs use AES-256 as AES_256, Opens };
+
+/// Check the tag, and decrypt `data` in place if it is right.
+#[total]
+fn open(key: &[u8; 32], nonce: &[u8; 12], header: &[u8], data: &mut [u8], tag: &[u8; 16]) -> bool
+    ensures yes {
+        result ≡ true → Opens (AES_256 key.now) nonce.now data.old header.now tag.now data.new
+    }
+    ensures no {
+        result ≡ false → (message : List ℕ)
+            → Opens (AES_256 key.now) nonce.now data.old header.now tag.now message → ⊥
+    }
+    ensures kept { result ≡ false → data.new ≡ data.old }
+{
+    open_256(key, nonce, header, data, tag)
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next() else { return 2; };
+    let Some(key) = arguments.next() else { return 2; };
+    let Some(nonce) = arguments.next() else { return 2; };
+    let Some(header) = arguments.next() else { return 2; };
+    let Some(sealed) = arguments.next() else { return 2; };
+    let Ok(key) = std::fs::read(key) else { return 2; };
+    let Ok(key) = <[u8; 32]>::try_from(key.as_slice()) else { return 2; };
+    let Ok(nonce) = std::fs::read(nonce) else { return 2; };
+    let Ok(nonce) = <[u8; 12]>::try_from(nonce.as_slice()) else { return 2; };
+    let Ok(mut data) = std::fs::read(sealed) else { return 2; };
+    if data.len() < 16 {
+        println!("refused");
+        return 1;
+    }
+    let tail = data.split_off(data.len() - 16);
+    let Ok(tag) = <[u8; 16]>::try_from(tail.as_slice()) else { return 2; };
+    if !open(&key, &nonce, header.as_bytes(), &mut data, &tag) {
+        println!("refused");
+        return 1;
+    }
+    let Ok(message) = std::str::from_utf8(&data) else { return 2; };
+    println!("{}", message);
+    0
+}""")}
+<ul>
+  <li><strong><code>yes</code>:</strong> if the result is true, the lengths are allowed, the tag is right for this key, nonce, header and ciphertext, and <code>data</code> is now the decrypted message.</li>
+  <li><strong><code>no</code>:</strong> if the result is false, no message fits. So a right ciphertext is never refused.</li>
+  <li><strong><code>kept</code>:</strong> after false, <code>data</code> is still the ciphertext that arrived. You do not get text that failed the check.</li>
+</ul>
+<p>Core also has a proof that what <code>GCM-AE</code> makes opens to the same message. It is the lemma <code>open-seal</code> in <a href="{CORE}/blob/v{CORE_VERSION}/aesgcm/lemmas/RoundTrip.antt">RoundTrip</a>.</p>
+
+<h2>Try it</h2>
+<p>This key and this nonce are only for the test. Make a real key with <code>head -c 32 /dev/urandom &gt; key</code>.</p>
+{code("""python3 -c 'open("key", "wb").write(bytes(range(32))); open("nonce", "wb").write(bytes(12))'
+printf 'meet at noon' > message
+./gcm_seal key nonce v1 message sealed
+./gcm_open key nonce v1 sealed
+echo $?
+./gcm_open key nonce v2 sealed
+echo $?""")}
+<p>It prints:</p>
+{code("""sealed
+meet at noon
+0
+refused
+1""")}
+<p>The second call of <code>gcm_open</code> has the header <code>v2</code> instead of <code>v1</code>, so it is refused. Both programs exit with 2 if an argument is missing, a file cannot be read or written, or the key or the nonce has the wrong length. <code>gcm_open</code> also does that if the message is not UTF-8 text.</p>
+
+<h2>Check it against another program</h2>
+<p>Python's <a href="https://cryptography.io/en/latest/hazmat/primitives/aead/">cryptography</a> package also puts the tag after the ciphertext. This script opens our file and makes one for us. Save it as <code>other.py</code>:</p>
+{code("""from pathlib import Path
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+other = AESGCM(Path("key").read_bytes())
+
+# Open what gcm_seal made.
+print(other.decrypt(Path("nonce").read_bytes(), Path("sealed").read_bytes(), b"v1").decode())
+
+# Encrypt a second message for gcm_open. It gets a nonce of its own.
+second = bytes(11) + b"\\x01"
+Path("nonce2").write_bytes(second)
+Path("sealed2").write_bytes(other.encrypt(second, b"hello from Python", b"v1"))""")}
+<p>We ran it with version 51.0.1 of the package, in the folder with the files from above:</p>
+{code("""python3 other.py
+./gcm_open key nonce2 v1 sealed2""")}
+<p>It prints:</p>
+{code("""meet at noon
+hello from Python""")}
+<p>The first line is our ciphertext, opened by Python. The second is Python's ciphertext, opened by our program. We also compared 200 random messages with random keys, nonces and headers. Both sides made the same bytes each time, and <code>gcm_open</code> refused each one after we changed one bit. The command <code>openssl enc</code> cannot be used for this, because it does not support AES-GCM.</p>
+
+<h2>Never use a nonce twice with one key</h2>
+<p>AES-GCM makes a stream of bytes from the key and the nonce, and XORs it with the message. The same key and nonce give the same stream again. Then two things go wrong:</p>
+<ul>
+  <li><strong>Messages leak.</strong> The XOR of the two ciphertexts is the XOR of the two messages. Whoever knows one message can read the other, as far as the shorter one goes.</li>
+  <li><strong>Forgery becomes possible.</strong> From the two tags, an attacker can work out the secret number that protects all tags of this key. Then they can change messages, and the receiver accepts them.</li>
+</ul>
+<p>The library cannot see a repeat, and no contract here rules it out. There are two usual ways to choose a nonce. They come next.</p>
+
+<h2>Choose the nonce with a stored counter</h2>
+<p>This is the better choice if you can store a number safely. The function needs no dependency, only the same <code>proofs/Lib.antt</code>:</p>
+{code("""ghost { from Rattle.core.specs.Numbers.Bits use big_endian };
+
+/// The next nonce: 4 bytes for the sender, and 8 for the count. None when all are used.
+#[total]
+pub fn next_nonce(sender: &[u8; 4], count: &mut u64) -> Option<[u8; 12]>
+    ensures yes {
+        (nonce : List ℕ) → result ≡ Some nonce
+            → (nonce ≡ sender.now ++ big_endian 8 count.old) × (count.new ≡ count.old + 1)
+    }
+    ensures end { result ≡ None → (count.old ≡ 2 ^ 64 - 1) × (count.new ≡ count.old) }
+{
+    if *count == 0xffff_ffff_ffff_ffff {
+        return None;
+    }
+    let c = count.to_be_bytes();
+    *count += 1;
+    Some([
+        sender[0], sender[1], sender[2], sender[3],
+        c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7],
+    ])
+}""")}
+<p>The <code>yes</code> clause says that the nonce is the sender and the old count, and that the count went up by one. The <code>end</code> clause says that the count never starts again at zero. What you have to do:</p>
+<ul>
+  <li><strong>Store the new count before you send the message.</strong> If the program stops in between, a number is skipped, which does no harm.</li>
+  <li><strong>Give each sender its own 4 bytes</strong> if several use one key. Two directions of a connection are two senders.</li>
+  <li><strong>Take a new key after you restore a backup</strong> or copy a virtual machine. The old count comes back with it.</li>
+</ul>
+
+<h2>Or take random bytes</h2>
+<p>If you cannot store a count, take 12 fresh random bytes for each message. On Linux they come from the system call <a href="https://man7.org/linux/man-pages/man2/getrandom.2.html">getrandom</a>. This function needs <code>@rattle//library/std</code> in <code>deps</code>. It is the one from <a href="../agree-on-a-post-quantum-secret-with-proved-code/">the guide on X-Wing</a>, with 12 bytes in place of 32:</p>
+{code("""use std::os::linux;
+
+/// 12 fresh random bytes from the Linux kernel. None if it does not give all of them.
+#[unconfined]
+fn random_nonce() -> Option<[u8; 12]> {
+    let mut nonce = [0u8; 12];
+    if linux::getrandom(&mut nonce, 0) == 12 { Some(nonce) } else { None }
+}""")}
+<p>If the answer is <code>None</code>, stop. Do not go on with the zeros. Random nonces can repeat by chance, and the chance grows with each message. So <a href="https://doi.org/10.6028/NIST.SP.800-38D">NIST SP 800-38D</a>, section 8.3, allows at most 2<sup>32</sup> messages for one key, which is about 4.3 billion. That is for all senders together. Take a new key before that. Nothing here counts for you.</p>
+
+<h2>Why there are no tables</h2>
+<p>In each round, AES replaces every byte by another one. The rule for that is called the S-box. The simple way to program it is a table with 256 entries: look up the byte, and take the entry.</p>
+<p>The problem is the time. Which entry the program reads depends on the secret key. A processor keeps memory that it used a short time ago in a small, fast store, the cache. So some entries come faster than others, and the time says something about the key. In 2005 Daniel J. Bernstein <a href="https://cr.yp.to/antiforgery/cachetiming-20050414.pdf">found a whole AES key</a> in this way.</p>
+<p>This library has no table. It computes each new byte with the formula behind the S-box. The steps are the same for every byte, and no memory address depends on it. That is why it is slow. The instructions for AES in a processor need no table either, and they are fast.</p>
+<p>The proofs do not cover this, so there is a <a href="{CORE}/tree/v{CORE_VERSION}/timing">timing test</a>. It runs a compiled program with six secrets, and compares every instruction address and every memory address. They have to be the same. We also made five versions of the library that leak, one of them with a table, and the test caught all five.</p>
+<p>It is a test and no proof. It covers one build for x86-64, the six secrets and the lengths that ran. It does not see everything that takes time in a real processor, and it says nothing about power use.</p>
+
+<h2>What it does not do</h2>
+<ul>
+  <li><strong>It makes no keys and no nonces.</strong> A password is not a key. Put it through <a href="{CORE}/tree/v{CORE_VERSION}/argon2">argon2</a> first.</li>
+  <li><strong>It does not stop replays.</strong> The same sealed message opens as often as it arrives. Put a message number in the header, and check it.</li>
+  <li><strong>It does not hide the length</strong> of the message, or the header.</li>
+  <li><strong>It does not bind a message to one key.</strong> A sender can make one ciphertext that opens under two different keys.</li>
+  <li><strong>It does not work in pieces.</strong> The whole message has to be in memory.</li>
+  <li><strong>It has no other sizes.</strong> The nonce has 12 bytes and the tag 16. For a key of 16 bytes there are <code>seal_128</code> and <code>open_128</code>. There is nothing for keys of 24 bytes.</li>
+  <li><strong>It does not wipe the key.</strong> Copies stay in memory after a call.</li>
+</ul>
+
+<h2>What is proved, and what is not</h2>
+<p>For every input, the functions return what a <a href="{CORE}/blob/v{CORE_VERSION}/aesgcm/specs/Defs.antt">written definition</a> says, and they cannot panic. The definition follows FIPS 197 for AES and SP 800-38D for GCM, with their names and section numbers. These things are not proved:</p>
+<ul>
+  <li><strong>Security.</strong> That nobody can read or forge a message without the key is an assumption about AES and GCM.</li>
+  <li><strong>That the definition fits the standards.</strong> The tests have published examples of both, and 133 tests from Wycheproof, a collection of known attacks and edge cases.</li>
+  <li><strong>Timing,</strong> as said above.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v{CORE_VERSION}/aesgcm">page</a> has every contract and every limit.</p>""",
     ),
     dict(
         slug="make-and-check-paseto-tokens-with-proved-code",
