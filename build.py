@@ -883,7 +883,8 @@ INPUT=$(sed -n 1p headers); SIGNATURE=$(sed -n 2p headers)
 
 <h2>What is left to your server</h2>
 <ul>
-  <li><strong>Reading HTTP.</strong> Take the values as they stand in the request, before anything is decoded. The host is in small letters, without the usual port. The path has no query. The query starts with <code>?</code>, and if there is none, the value is <code>?</code> alone. If you pass a wrong value, the proof does not help.</li>
+  <li><strong>Your own host name.</strong> For <code>authority</code>, give the name of your own site, and not what the <code>Host</code> header says. Every site that a bot visits gets a signature for that site. If your server takes the host from the request, another site can send the bot's headers on to you with its own name in <code>Host</code>, and it is let in as the bot. If you have several names, look the header up in your list first.</li>
+  <li><strong>Reading HTTP.</strong> Take the other values as they stand in the request, before anything is decoded. Write the host in small letters, without the usual port. The path has no query. The query starts with <code>?</code>, and if there is none, the value is <code>?</code> alone. If you pass a wrong value, the proof does not help.</li>
   <li><strong>A header that is missing.</strong> Do not pass an empty text for it. If there is no <code>Signature-Agent</code> with the key <code>sig1</code>, refuse the request or take that component out of the list.</li>
   <li><strong>The key.</strong> The library does not find keys, and does not know whom you trust. <code>read</code> gives you the <code>keyid</code> before the check, so that you can look it up. Until <code>verify</code> says yes, it is only a claim.</li>
   <li><strong>The label.</strong> The program looks only at <code>sig1</code>. A sender may use another name, and the name means nothing. <code>label_at</code> lists them. Stop after a few, because a long header with many labels costs you time.</li>
