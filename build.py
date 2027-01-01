@@ -261,6 +261,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Turn a password into a key or a stored hash:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/argon2">argon2</a>, Argon2id from RFC 9106, or <a href="{CORE}/tree/v{CORE_VERSION}/scrypt">scrypt</a>, from RFC 7914, with PBKDF2-HMAC-SHA-256.</li>
   <li><strong>Store and check a login password:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/phc">phc</a>, the <code>$argon2id$</code> strings that the Argon2 reference program writes. It refuses a string that costs more than your limits.</li>
   <li><strong>Check a JSON Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/jwt">jwt</a>, for HS256, Ed25519 and ES256. It checks the signature, the header, the dates, the issuer and the audience. <a href="{CORE}/tree/v{CORE_VERSION}/jws">jws</a> makes tokens and checks signatures alone, and <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the public key in a login server's key set. <a href="../check-a-json-web-token-with-proved-code/">A guide</a> has a small program.</li>
+  <li><strong>Make or check a PASETO token:</strong> <a href="{CORE}/tree/v0.17.0/paseto">paseto</a>, for <code>v4.public</code> and <code>v4.local</code>. It does not read the claims, so expiry, audience and issuer stay with your program. You bring 32 fresh random bytes for every <code>v4.local</code> token. <a href="../make-and-check-paseto-tokens-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a webhook:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/webhook">webhook</a>, for the signatures of GitHub, Stripe and Standard Webhooks with a shared secret. It does not stop replays. <a href="../check-a-webhook-signature-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
@@ -643,6 +644,195 @@ pub fn from_standard(
   <li><strong>That the definition fits what the services do.</strong> The tests have published signatures of all three schemes.</li>
 </ul>
 <p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.17.0/webhook">page</a> has every rule and every contract.</p>""",
+    ),
+    dict(
+        slug="make-and-check-paseto-tokens-with-proved-code",
+        question="How do I make and check PASETO tokens with proved code?",
+        summary="A small Rattle program that checks a v4.public token, two functions for v4.local, and the claims that your program still has to check.",
+        answer=("Call <code>verify_public</code> or <code>decrypt_local</code> from RattleStack Core's paseto library to check a version 4 token, and "
+                "<code>sign_public</code> or <code>encrypt_local</code> to make one. Each is proved against a written definition. The library does not read the claims, "
+                "so your program has to check expiry, audience and issuer. It has not been audited, so do not protect real secrets with it."),
+        body=f"""<h2>Two kinds of token</h2>
+<p><a href="https://github.com/paseto-standard/paseto-spec">PASETO</a> is a format for tokens that one program makes and another checks. This is about version 4, which has two kinds:</p>
+<ul>
+  <li><strong><code>v4.public</code></strong> is signed with Ed25519. Everyone can read the message, and everyone with the public key can check it.</li>
+  <li><strong><code>v4.local</code></strong> is encrypted with XChaCha20 and authenticated with BLAKE2b. The same secret key makes it and opens it.</li>
+</ul>
+<p>Two more things can be bound to a token:</p>
+<ul>
+  <li><strong>The footer</strong> is at the end of the token, and everyone can read it, also in <code>v4.local</code>. It often names the key. Never put a secret there.</li>
+  <li><strong>The implicit assertion</strong> is not in the token. Both sides have to know it already, for example the id of the user that the token is for. If the two sides use different ones, the token is refused.</li>
+</ul>
+<p>The signature or tag covers both. You pass the ones that you expect, or empty slices for none.</p>
+
+<h2>A small program</h2>
+<p>It checks a <code>v4.public</code> token and prints its message. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library is in Core from version 0.17.0. This is <code>src/main.rt</code>:</p>
+{code("""//! paseto_check TOKEN
+
+use stack_paseto::{PublicKey, verify_public};
+
+ghost { from native.List use take };
+ghost { from Rattle.stack_paseto.specs.Defs use Public };
+
+/// The public key of the server that signs. This one is a test key: put yours here.
+const SIGNER: [u8; 32] = [
+    0x1e, 0xb9, 0xdb, 0xbb, 0xbc, 0x04, 0x7c, 0x03, 0xfd, 0x70, 0x60, 0x4e, 0x00, 0x71, 0xf0, 0x98,
+    0x7e, 0x16, 0xb2, 0x8b, 0x75, 0x72, 0x25, 0xc1, 0x1f, 0x00, 0x41, 0x5d, 0x0e, 0x20, 0xb1, 0xa2,
+];
+
+/// The footer that the token has to have.
+const FOOTER: [u8; 54] = *b"{\\"kid\\":\\"zVhMiPBP9fRf2snEcT7gFTioeA9COcNy9DfgL1W60haN\\"}";
+
+/// The implicit assertion that the signer has to have used. It is not in the token.
+const ASSERTION: [u8; 23] = *b"{\\"test-vector\\":\\"4-S-3\\"}";
+
+/// Write the message of a right token at the start of `out`, and return its length.
+#[total]
+fn check(token: &[u8], out: &mut [u8; 2048]) -> Option<usize>
+    ensures yes {
+        (size : ℕ) → result ≡ Some size
+            → (size ≤ 2048) × Public types.SIGNER types.FOOTER types.ASSERTION (take size out.new) token.now
+    }
+    ensures no {
+        result ≡ None → (message : List ℕ) → length message ≤ 2048
+            → Public types.SIGNER types.FOOTER types.ASSERTION message token.now → ⊥
+    }
+    ensures kept { result ≡ None → out.new ≡ out.old }
+{
+    let mut work = [0u8; 4096];
+    verify_public(&PublicKey::from_bytes(SIGNER), token, &FOOTER, &ASSERTION, &mut work, out)
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args();
+    let Some(_name) = arguments.next_bytes() else { return 2; };
+    let Some(token) = arguments.next_bytes() else { return 2; };
+    if arguments.next_bytes().is_some() {
+        return 2;
+    }
+    let mut out = [0u8; 2048];
+    let Some(size) = check(token, &mut out) else {
+        println!("refused");
+        return 1;
+    };
+    let Ok(message) = std::str::from_utf8(out.split_at(size).0) else {
+        println!("refused");
+        return 1;
+    };
+    println!("{}", message);
+    0
+}""")}
+<p>The <code>yes</code> clause says what it means to get a message: the token is a <code>v4.public</code> token of exactly these bytes, and the signature is right for this key, this footer and this implicit assertion. The <code>no</code> clause says that no right token is refused if its message has at most 2048 bytes. <code>main</code> has no contract. It also refuses a message that is not UTF-8 text.</p>
+<p>We passed an empty implicit assertion to <code>verify_public</code> instead of <code>ASSERTION</code>, and the prover refused the program at both clauses.</p>
+<p>This is <code>BUILD.bazel</code>:</p>
+{code("""load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "paseto_check",
+    deps = [
+        "@rattle//library/std",
+        "@rattlestack_core//paseto:stack_paseto",
+    ],
+)""")}
+<p>And this is <code>proofs/Lib.antt</code>. It names the tactic that finds the proof:</p>
+{code("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)""")}
+
+<h2>Try it</h2>
+<p>The key and both tokens are from the <a href="https://github.com/paseto-standard/test-vectors">official PASETO test vectors</a>, by Paragon Initiative Enterprises, under the <a href="https://github.com/paseto-standard/test-vectors/blob/ab6a5cc6cb5ce3a833051e299a9e4e60db426699/LICENSE">ISC License</a>. The first is 4-S-3. The second is 4-S-2, which has the same message, footer and key, but was signed without an implicit assertion.</p>
+{code("""RIGHT=v4.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9NPWciuD3d0o5eXJXG5pJy-DiVEoyPYWs1YSTwWHNJq6DZD3je5gf-0M4JR9ipdUSJbIovzmBECeaWmaqcaP0DQ.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9
+OTHER=v4.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9v3Jt8mx_TdM2ceTGoqwrh4yDFn0XsHvvV_D0DtwQxVrJEBMl0F2caAdgnpKlt4p7xBnx1HcO-SPo8FPp214HDw.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9
+./paseto_check "$RIGHT"
+echo $?
+./paseto_check "$OTHER"
+echo $?""")}
+<p>It prints:</p>
+{code("""{"data":"this is a signed message","exp":"2022-01-01T00:00:00+00:00"}
+0
+refused
+1""")}
+<p>The program exits with 0 for a right token, 1 for a refused one, and 2 if it does not get exactly one argument.</p>
+<p><strong>Look at the date.</strong> This token ran out on 1 January 2022, and the program prints its message all the same. The signature is right, and nothing here reads the claims.</p>
+
+<h2>What your program has to check</h2>
+<p>The message is bytes to the library. It does not read the JSON in it. After the check, your program has to read these <a href="https://github.com/paseto-standard/paseto-spec/blob/master/docs/02-Implementation-Guide/04-Claims.md">claims</a> and decide:</p>
+<ul>
+  <li><strong>Expiry:</strong> now is before <code>exp</code>, and not before <code>nbf</code>. Decide what a token without them means.</li>
+  <li><strong>Audience:</strong> <code>aud</code> names your service.</li>
+  <li><strong>Issuer:</strong> <code>iss</code> is the server that you trust.</li>
+  <li><strong>Replay:</strong> nothing remembers a token, so it can be used again. If that matters, keep the <code>jti</code> of those that you have seen.</li>
+</ul>
+<p>Core's <a href="{CORE}/tree/v0.17.0/json">json</a> library reads the JSON.</p>
+
+<h2>Encrypted tokens</h2>
+<p>These two functions make and open a <code>v4.local</code> token without a footer. The implicit assertion is the user, so a token that was made for one user is refused for another.</p>
+{code("""use stack_paseto::{LocalKey, decrypt_local, encrypt_local};
+
+ghost { from native.List use take };
+ghost { from Rattle.stack_paseto.specs.Defs use Local, sealed };
+
+/// Encrypt a message for one user. `nonce` is 32 fresh random bytes, new for every token.
+#[total]
+pub fn seal(key: &LocalKey, nonce: &[u8; 32], message: &[u8], user: &[u8], out: &mut [u8]) -> Option<usize>
+    ensures token {
+        (size : ℕ) → result ≡ Some size
+            → take size out.new ≡ sealed key.now.bytes nonce.now [] user.now message.now
+    }
+{
+    let mut work = [0u8; 4096];
+    encrypt_local(key, nonce, message, b"", user, &mut work, out)
+}
+
+/// Check and decrypt a token that was made for this user. The message is at the start of `out`.
+#[total]
+pub fn open(key: &LocalKey, token: &[u8], user: &[u8], out: &mut [u8]) -> Option<usize>
+    ensures yes {
+        (size : ℕ) → result ≡ Some size → Local key.now.bytes [] user.now (take size out.new) token.now
+    }
+    ensures kept { result ≡ None → out.new ≡ out.old }
+{
+    let mut work = [0u8; 4096];
+    decrypt_local(key, token, b"", user, &mut work, out)
+}""")}
+<p>The buffer <code>work</code> has room for messages of up to 4032 bytes. Longer ones give <code>None</code>.</p>
+<p><strong><code>encrypt_local</code> needs 32 fresh random bytes as the nonce for every token.</strong> The library does not make them and cannot notice a repeat. If two messages share a key and a nonce, whoever has both tokens learns the XOR of the messages. On Linux, take the bytes from the system call <a href="https://man7.org/linux/man-pages/man2/getrandom.2.html">getrandom</a>. <a href="../agree-on-a-post-quantum-secret-with-proved-code/">Another guide</a> has a function for it.</p>
+
+<h2>Signed tokens</h2>
+<p>To make a <code>v4.public</code> token, call <code>sign_public(key, message, footer, implicit, work, out)</code> with a <code>SecretKey</code>. It needs no random bytes. <code>public_len</code> and <code>public_work_len</code> give the sizes of the two buffers.</p>
+
+<h2>How it differs from a JSON Web Token</h2>
+<ul>
+  <li><strong>The algorithm.</strong> The header of a JWT names one from a list, and the side that checks has to fix which it accepts. A PASETO names a version and a purpose, and each pair has one fixed set of algorithms.</li>
+  <li><strong>Dates.</strong> <code>exp</code> is a number of seconds since 1970 in a JWT, and text such as <code>2039-01-01T00:00:00+00:00</code> in a PASETO.</li>
+  <li><strong>Context.</strong> The implicit assertion is part of PASETO version 4. A JWT has no field for it, so such a value usually goes in a claim.</li>
+  <li><strong>Who defines it.</strong> JWT is an IETF standard, <a href="https://www.rfc-editor.org/rfc/rfc7519">RFC 7519</a>. PASETO is published by its own project.</li>
+</ul>
+<p>The two are different formats, so a program for one cannot read the other. If a login server gives you JWTs, <a href="../check-a-json-web-token-with-proved-code/">this guide</a> checks them. Core's jwt library also checks the dates, the issuer and the audience, and the paseto library does not.</p>
+
+<h2>Which mistakes the contract rules out</h2>
+<ul>
+  <li><strong>A token that chooses its own check.</strong> The function that you call decides. <code>verify_public</code> refuses every <code>v4.local</code> token and every other version.</li>
+  <li><strong>A public key as a secret key.</strong> The two kinds of key have different types. But if you build a <code>LocalKey</code> from the bytes of a public key, the library cannot tell.</li>
+  <li><strong>A second spelling of the same token.</strong> Padding, white space and unused bits that are set are refused.</li>
+</ul>
+<p><code>read_footer</code> reads the footer before any check, so that you can pick a key from your own list. Anyone can have written it.</p>
+
+<h2>What is proved</h2>
+<p>For every input, <code>verify_public</code> and <code>decrypt_local</code> give a message only if the token is right by a <a href="{CORE}/blob/v0.17.0/paseto/specs/Defs.antt">written definition</a>, and they accept every right token if the buffers are long enough. <code>sign_public</code> and <code>encrypt_local</code> write exactly the token that the definition says. Decrypting what was encrypted gives the message back. None of them can panic.</p>
+
+<h2>What is not proved</h2>
+<ul>
+  <li><strong>Security.</strong> That Ed25519 and BLAKE2b are hard to forge and that XChaCha20 hides the message are assumptions.</li>
+  <li><strong>That every new signature passes.</strong> This needs the mathematics of the curve. So <code>sign_public</code> checks its own signature, and returns <code>None</code> if it fails.</li>
+  <li><strong>Timing.</strong> The proofs cover the output, not how long it takes. A <a href="{CORE}/tree/v0.17.0/timing">test</a> compares the jumps and memory addresses of one build with six secrets. It covers <code>v4.local</code> and not <code>sign_public</code>.</li>
+  <li><strong>That the definition fits the standard.</strong> The tests run all official vectors for version 4.</li>
+</ul>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="{CORE}/tree/v0.17.0/paseto">page</a> has every contract and every limit.</p>""",
     ),
     dict(
         slug="check-a-passkey-login-with-proved-code",
