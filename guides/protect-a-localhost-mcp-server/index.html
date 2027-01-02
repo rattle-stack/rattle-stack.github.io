@@ -390,6 +390,10 @@ fn main() -&gt; u8 {
 }</code></pre>
 <p>The lines with <code>ensures</code> are the contract. The table <code>specs.answer</code> and the proof are in <a href="https://github.com/rattle-stack/core/tree/v0.25.0/localgate/tests">the tests of localgate</a>, in <code>specs/Lib.antt</code> and <code>proofs/Lib.antt</code>. Copy both, and in the proof write the name of your program in place of <code>localgate_vectors</code>. Without the contract, the function runs too, and then nothing is proved about your own code.</p>
 <p>Your server has to give the library every value of the three headers, one item for each line of the request. For other names or other pages, write a <code>Policy</code> in place of <code>local(port)</code>.</p>
+<p>To start from a finished project, with its proof, run:</p>
+<pre><code>python3 -m pip install &quot;rattle-init==0.22.0&quot;
+rattle-stack setup gate --with localgate</code></pre>
+<p>Its <code>local_status</code> takes the port and the three lists and returns the status. Its <code>local_status_with</code> also takes the origins of pages that may call your server.</p>
 
 <h2>What the proof says</h2>
 <p>For every port and every request, and not only for the ones that we tried:</p>

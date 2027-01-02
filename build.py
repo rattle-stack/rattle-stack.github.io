@@ -14,10 +14,10 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.21.0"
+CLIENT = "0.22.0"
 CORE_VERSION = "0.25.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
-STARTER_CORE = "0.24.0"
+STARTER_CORE = "0.25.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -1705,6 +1705,10 @@ fn main() -> u8 {
 }''')}
 <p>The lines with <code>ensures</code> are the contract. The table <code>specs.answer</code> and the proof are in <a href="{CORE}/tree/v0.25.0/localgate/tests">the tests of localgate</a>, in <code>specs/Lib.antt</code> and <code>proofs/Lib.antt</code>. Copy both, and in the proof write the name of your program in place of <code>localgate_vectors</code>. Without the contract, the function runs too, and then nothing is proved about your own code.</p>
 <p>Your server has to give the library every value of the three headers, one item for each line of the request. For other names or other pages, write a <code>Policy</code> in place of <code>local(port)</code>.</p>
+<p>To start from a finished project, with its proof, run:</p>
+{code(f'''{INSTALL}
+rattle-stack setup gate --with localgate''')}
+<p>Its <code>local_status</code> takes the port and the three lists and returns the status. Its <code>local_status_with</code> also takes the origins of pages that may call your server.</p>
 
 <h2>What the proof says</h2>
 <p>For every port and every request, and not only for the ones that we tried:</p>
