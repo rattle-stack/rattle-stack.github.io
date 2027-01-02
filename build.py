@@ -14,10 +14,10 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.20.0"
+CLIENT = "0.21.0"
 CORE_VERSION = "0.24.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
-STARTER_CORE = "0.23.0"
+STARTER_CORE = "0.24.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -1318,6 +1318,10 @@ fn may_connect(address: Address) -> bool
   <li><strong>None:</strong> <code>http://[::ffff:169.254.169.254]/</code>, <code>http://2130706433/</code>, <code>http://good.example:25/</code> and <code>http://good.example\\@127.0.0.1/</code>.</li>
 </ul>
 <p>If the host is a <code>Name</code>, you are not done. Look it up once, give every address to <code>may_connect</code>, and connect to one that passed. Send <code>url.authority</code> as the <code>Host</code> header, and check the certificate against the name. If <code>url.path</code> is empty, ask for <code>/</code>. Never send <code>url.fragment</code>.</p>
+<p>To start from a finished project, run:</p>
+{code(f'''{INSTALL}
+rattle-stack setup fetcher --with weburl''')}
+<p>Its <code>url_to_fetch</code> is stricter: only https on port 443. Its <code>address_to_connect</code> also refuses five public networks that lead inside Azure and Google Cloud, and you can add your own. Give it every address that you look up, also one that stands in the URL.</p>
 
 <h2>What the proof says</h2>
 <p>For every text, and not only for the ones that we tried:</p>
