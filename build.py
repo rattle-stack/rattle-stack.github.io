@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.22.0"
-CORE_VERSION = "0.25.0"
+CORE_VERSION = "0.26.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.25.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All seventy-nine libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All eighty-one libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -274,6 +274,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Make or check a CBOR Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/cwt">cwt</a>, from RFC 8392, with Ed25519 or ECDSA on P-256. It checks the dates, the issuer and the audience. What it makes is proved to be accepted. It takes only deterministic CBOR too, so try it with the tokens of your issuer.</li>
   <li><strong>Check redirect URIs and PKCE in a login server:</strong> <a href="{CORE}/tree/v0.25.0/codeflow">codeflow</a>, from RFC 9700, RFC 8252 and RFC 7636. Codes, clients and the login itself stay with your server. <a href="../check-oauth-redirect-uris-and-pkce/">A guide</a> has the same checks in Python and Node.js too.</li>
   <li><strong>Find the login server of an MCP server:</strong> <a href="{CORE}/tree/v0.26.0/mcpmeta">mcpmeta</a>, from RFC 9728, RFC 8414 and RFC 9207, for the client. It reads the 401 answer and checks the metadata and <code>iss</code>. It fetches and stores nothing. <a href="../find-the-authorization-server-of-an-mcp-server/">A guide</a> has the same checks in Python and Node.js too.</li>
+  <li><strong>Make a stolen token useless:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/dpop">dpop</a>, the server's check of a DPoP proof from RFC 9449. You bring a store that remembers the proofs.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it, and <a href="{CORE}/tree/v{CORE_VERSION}/attest">attest</a> one that the passkey has signed itself. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a> with X25519, or <a href="{CORE}/tree/v{CORE_VERSION}/hpkep256">hpkep256</a> with P-256, from RFC 9180. You bring fresh random bytes for every message.</li>
@@ -4361,14 +4362,14 @@ age -d -i key.txt hello.age""")}
     dict(
         slug="can-a-proved-program-still-be-wrong",
         question="Can a proved program still be wrong?",
-        summary="Yes, if its contract says too little. We tried 1,691 wrong programs on our own contracts, and 268 were accepted.",
-        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 1,691 wrong programs "
-                "on the contracts of our own libraries, in sixteen rounds. The prover refused 1,423 and accepted 268. None of the 268 was a bug in our libraries."),
+        summary="Yes, if its contract says too little. We tried 1,918 wrong programs on our own contracts, and 296 were accepted.",
+        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 1,918 wrong programs "
+                "on the contracts of our own libraries, in eighteen rounds. The prover refused 1,621 and accepted 296, and one we did not finish. None of the 296 was a bug in our libraries."),
         body=f"""<h2>An example</h2>
 <p>A function that reads messages from a stream returns a status, and callers compare it with public constants such as <code>NEED_MORE</code> and <code>TRUNCATED</code>. The contract said what the numbers 0 to 5 mean. It did not say which constant has which number. With those two constants swapped, every proof still passed, and a caller would wait forever on a stream that was cut off.</p>
 <p>One more clause fixed it. The swapped version is refused now.</p>
 
-<h2>What the 268 were</h2>
+<h2>What the 296 were</h2>
 <p>The first round had 171 programs, and 13 were accepted:</p>
 <ul>
   <li><strong>Constants without a value in the contract:</strong> 3, all fixed.</li>
@@ -4421,6 +4422,12 @@ age -d -i key.txt hello.age""")}
   <li><strong>An example whose contract said too little:</strong> 6, all fixed. One took a weak way to prove a login for the strong one.</li>
   <li><strong>Things that do no harm to the result:</strong> 9. These stay open.</li>
 </ul>
+<p>The seventeenth and eighteenth rounds were on <a href="../find-the-authorization-server-of-an-mcp-server/">the way of a client to its login server</a> and on DPoP proofs, which tie a token to a key, before their release. They had 227 programs, and 28 were accepted:</p>
+<ul>
+  <li><strong>A wrong definition, with code that makes the same mistake:</strong> 23. In one, a proof for the target <code>*</code> was good for every path. New lemmas refuse all of them now.</li>
+  <li><strong>A contract that said too little:</strong> 4, all fixed. The address of a server that was refused could stay in the output.</li>
+  <li><strong>Things that do no harm to the result:</strong> 1. It stays open.</li>
+</ul>
 
 <h2>When the contract is right and the standard is not enough</h2>
 <p>The finding that mattered most was not in any contract. Eight public keys of Ed25519 are so weak that anyone can write a signature for them. RFC 8032 does not refuse them, so our definition did not either, and the code was proved to do exactly that. The minisign program does refuse them. Since Core 0.18.0, so do our libraries for minisign and PASETO.</p>
@@ -4431,6 +4438,8 @@ age -d -i key.txt hello.age""")}
 <p>In the twelfth round it was our advice again. A passkey can sign its own registration, which shows that the sender has the private key. Our draft told servers to accept registrations without such a signature too. But the sender chooses which kind to send, so somebody without the key just leaves the signature out. We tried it, and it worked. The README now says that a server which accepts both has only the protection of the weaker one. The same round registered one of those eight weak keys and then logged in 200 times with one signature. The new library refuses them.</p>
 <p>In the fourteenth round it was a promise. The README of our library for web addresses said that the host that you check is the host that another program connects to. We gave the addresses that it accepts to 34 readers in nine languages. None found another host that exists, but three lost or spoiled some of the names. The README now says to hand on the address that you checked, and not the text. <a href="../fetch-a-user-url-without-ssrf/">A guide</a> shows how.</p>
 <p>In the sixteenth round it was something that we had not said. Our library for local servers looks at the <code>Host</code> header, and nginx replaces that header unless you tell it not to. Behind such a proxy the proof still holds, and the check finds nothing. <a href="../protect-a-localhost-mcp-server/">A guide</a> has this and the other mistakes.</p>
+<p>In the seventeenth round our advice could give a token away. We told clients to store tokens by the login server that made them. But every MCP server can name an honest login server, and then it gets the token that is meant for another one. Access tokens have to be stored by login server and resource together. <a href="../find-the-authorization-server-of-an-mcp-server/">A guide</a> shows the case.</p>
+<p>In the eighteenth round it was one second. A server has to remember each DPoP proof until it is too old, and our text could be read so that it forgets the proof one second too early. In that second, a copied proof works again.</p>
 <p>So compare your definition with what the programs that people use really refuse, and not only with the standard.</p>
 
 <h2>Try it on your own code</h2>
@@ -4440,7 +4449,7 @@ age -d -i key.txt hello.age""")}
   <li>Put that program under the same contract and run the prover.</li>
   <li>If it passes, add a clause. Then check that the wrong program is refused and the real one still passes.</li>
 </ol>
-<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all sixteen rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all eighteen rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
     ),
 ]
 
@@ -4516,7 +4525,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): seventy-nine libraries built with their proofs",
+              f"- [Core]({CORE}): eighty-one libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
