@@ -1186,6 +1186,10 @@ fn finish(proof: Proof, new: bool) -&gt; Option&lt;[u8; 43]&gt; {
     proof.finish(if new { Replay::First } else { Replay::Seen })
 }</code></pre>
 <p>You cannot forget the store by accident. A program that drops a <code>Proof</code> without an answer about the replay does not compile. The <a href="https://github.com/rattle-stack/core/tree/v0.26.0/dpop#use">README</a> shows what <code>wanted</code> holds, and the functions for <code>Bearer</code> and for the token endpoint. These functions are also in <a href="https://github.com/rattle-stack/core/blob/v0.26.0/dpop/tests/src/main.rt">the library's tests</a>, with contracts that say when each answer is given.</p>
+<p>To start from a finished project, with its proof, run:</p>
+<pre><code>python3 -m pip install &quot;rattle-init==0.23.0&quot;
+rattle-stack setup api --with dpop</code></pre>
+<p>Its <code>dpop_request</code> checks a request to your API, <code>dpop_first_use</code> is the step with your store, and <code>dpop_challenge</code> gives the value of <code>WWW-Authenticate</code>.</p>
 
 <h2>What the proof says, and what it does not say</h2>
 <ul>

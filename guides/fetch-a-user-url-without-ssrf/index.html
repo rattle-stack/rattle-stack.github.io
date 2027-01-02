@@ -242,7 +242,7 @@ fn may_connect(address: Address) -&gt; bool
 </ul>
 <p>If the host is a <code>Name</code>, you are not done. Look it up once, give every address to <code>may_connect</code>, and connect to one that passed. Send <code>url.authority</code> as the <code>Host</code> header, and check the certificate against the name. If <code>url.path</code> is empty, ask for <code>/</code>. Never send <code>url.fragment</code>.</p>
 <p>To start from a finished project, run:</p>
-<pre><code>python3 -m pip install &quot;rattle-init==0.22.0&quot;
+<pre><code>python3 -m pip install &quot;rattle-init==0.23.0&quot;
 rattle-stack setup fetcher --with weburl</code></pre>
 <p>Its <code>url_to_fetch</code> is stricter: only https on port 443. Its <code>address_to_connect</code> also refuses five public networks that lead inside Azure and Google Cloud, and you can add your own. Give it every address that you look up, also one that stands in the URL.</p>
 

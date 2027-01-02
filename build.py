@@ -14,10 +14,10 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.22.0"
+CLIENT = "0.23.0"
 CORE_VERSION = "0.26.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
-STARTER_CORE = "0.25.0"
+STARTER_CORE = "0.26.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -3166,6 +3166,10 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub ruleset default_tactic = (with_elements)''')}
 <p>Give <code>true</code> for <code>own_redirect</code> only if you are sure that nobody else can register a client with this redirect URI. If you are not sure, give <code>false</code>. The library also makes the URLs, with <code>resource_metadata_url</code> and <code>server_metadata_url</code>, and reads the endpoints, with <code>read_endpoint</code>.</p>
+<p>To start from a finished project, with its proof, run:</p>
+{code(f'''{INSTALL}
+rattle-stack setup signin --with mcpmeta''')}
+<p>Its <code>named_server</code> reads the issuer, <code>sign_in_at</code> checks the metadata of the authorization server and reads the two endpoints, and <code>response_accepted</code> is the function above.</p>
 
 <h2>What the proof says</h2>
 <p>For every issuer and every response, and not only for the ones that we tried:</p>
@@ -4338,6 +4342,10 @@ fn finish(proof: Proof, new: bool) -> Option<[u8; 43]> {
     proof.finish(if new { Replay::First } else { Replay::Seen })
 }''')}
 <p>You cannot forget the store by accident. A program that drops a <code>Proof</code> without an answer about the replay does not compile. The <a href="{CORE}/tree/v0.26.0/dpop#use">README</a> shows what <code>wanted</code> holds, and the functions for <code>Bearer</code> and for the token endpoint. These functions are also in <a href="{CORE}/blob/v0.26.0/dpop/tests/src/main.rt">the library's tests</a>, with contracts that say when each answer is given.</p>
+<p>To start from a finished project, with its proof, run:</p>
+{code(f'''{INSTALL}
+rattle-stack setup api --with dpop''')}
+<p>Its <code>dpop_request</code> checks a request to your API, <code>dpop_first_use</code> is the step with your store, and <code>dpop_challenge</code> gives the value of <code>WWW-Authenticate</code>.</p>
 
 <h2>What the proof says, and what it does not say</h2>
 <ul>

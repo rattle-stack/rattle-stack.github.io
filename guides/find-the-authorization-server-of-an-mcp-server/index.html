@@ -917,6 +917,10 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub ruleset default_tactic = (with_elements)</code></pre>
 <p>Give <code>true</code> for <code>own_redirect</code> only if you are sure that nobody else can register a client with this redirect URI. If you are not sure, give <code>false</code>. The library also makes the URLs, with <code>resource_metadata_url</code> and <code>server_metadata_url</code>, and reads the endpoints, with <code>read_endpoint</code>.</p>
+<p>To start from a finished project, with its proof, run:</p>
+<pre><code>python3 -m pip install &quot;rattle-init==0.23.0&quot;
+rattle-stack setup signin --with mcpmeta</code></pre>
+<p>Its <code>named_server</code> reads the issuer, <code>sign_in_at</code> checks the metadata of the authorization server and reads the two endpoints, and <code>response_accepted</code> is the function above.</p>
 
 <h2>What the proof says</h2>
 <p>For every issuer and every response, and not only for the ones that we tried:</p>
