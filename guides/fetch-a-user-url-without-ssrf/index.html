@@ -72,7 +72,7 @@ node -p &#x27;new URL(String.raw`http://good.example\@evil.example/`).hostname&#
 <p>Say you look a name up, see a public address, and give the URL to your HTTP client. The client looks the name up again. Whoever owns the name can answer with a public address first and with <code>127.0.0.1</code> a moment later. A DNS answer may have a lifetime of zero, which means by <a href="https://www.rfc-editor.org/rfc/rfc1035#section-3.2.1">RFC 1035</a> that nobody should keep it. This is called DNS rebinding.</p>
 <p>We played it through on one computer with a resolver that gives two answers. The check saw <code>8.8.8.8</code> and passed, and then <code>urlopen</code> read a page from <code>127.0.0.1</code>.</p>
 <p>So look the name up once, check the addresses, and connect to one of these addresses.</p>
-<p>Websites use the same trick to reach a server on your own computer. <a href="../protect-a-localhost-mcp-server/">Another guide</a> shows how to stop that.</p>
+<p>Websites use the same trick to reach a server on your own computer. <a href="../protect-a-localhost-mcp-server/">Another guide</a> shows how to stop that. An MCP client fetches URLs of strangers when it looks for a login server, and <a href="../find-the-authorization-server-of-an-mcp-server/">this guide</a> is about the other checks there.</p>
 
 <h2>Redirects start everything again</h2>
 <p>A good server can answer with <code>302</code> and <code>Location: http://127.0.0.1/admin</code>. Python's <code>urlopen</code> follows that, and so does <code>fetch</code> in Node.js, because <code>follow</code> is the default in the <a href="https://fetch.spec.whatwg.org/#concept-request-redirect-mode">Fetch Standard</a>. We tried both against a server on <code>127.0.0.1</code>.</p>

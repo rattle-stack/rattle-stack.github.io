@@ -273,6 +273,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Sign or check a COSE message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/cose">cose</a>, for COSE_Sign1 from RFC 9052 with Ed25519 or ECDSA on P-256. It takes only deterministic CBOR.</li>
   <li><strong>Make or check a CBOR Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/cwt">cwt</a>, from RFC 8392, with Ed25519 or ECDSA on P-256. It checks the dates, the issuer and the audience. What it makes is proved to be accepted. It takes only deterministic CBOR too, so try it with the tokens of your issuer.</li>
   <li><strong>Check redirect URIs and PKCE in a login server:</strong> <a href="{CORE}/tree/v0.25.0/codeflow">codeflow</a>, from RFC 9700, RFC 8252 and RFC 7636. Codes, clients and the login itself stay with your server. <a href="../check-oauth-redirect-uris-and-pkce/">A guide</a> has the same checks in Python and Node.js too.</li>
+  <li><strong>Find the login server of an MCP server:</strong> <a href="{CORE}/tree/v0.26.0/mcpmeta">mcpmeta</a>, from RFC 9728, RFC 8414 and RFC 9207, for the client. It reads the 401 answer and checks the metadata and <code>iss</code>. It fetches and stores nothing. <a href="../find-the-authorization-server-of-an-mcp-server/">A guide</a> has the same checks in Python and Node.js too.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it, and <a href="{CORE}/tree/v{CORE_VERSION}/attest">attest</a> one that the passkey has signed itself. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a> with X25519, or <a href="{CORE}/tree/v{CORE_VERSION}/hpkep256">hpkep256</a> with P-256, from RFC 9180. You bring fresh random bytes for every message.</li>
@@ -1153,7 +1154,7 @@ node -p 'new URL(String.raw`http://good.example\@evil.example/`).hostname' ''')}
 <p>Say you look a name up, see a public address, and give the URL to your HTTP client. The client looks the name up again. Whoever owns the name can answer with a public address first and with <code>127.0.0.1</code> a moment later. A DNS answer may have a lifetime of zero, which means by <a href="https://www.rfc-editor.org/rfc/rfc1035#section-3.2.1">RFC 1035</a> that nobody should keep it. This is called DNS rebinding.</p>
 <p>We played it through on one computer with a resolver that gives two answers. The check saw <code>8.8.8.8</code> and passed, and then <code>urlopen</code> read a page from <code>127.0.0.1</code>.</p>
 <p>So look the name up once, check the addresses, and connect to one of these addresses.</p>
-<p>Websites use the same trick to reach a server on your own computer. <a href="../protect-a-localhost-mcp-server/">Another guide</a> shows how to stop that.</p>
+<p>Websites use the same trick to reach a server on your own computer. <a href="../protect-a-localhost-mcp-server/">Another guide</a> shows how to stop that. An MCP client fetches URLs of strangers when it looks for a login server, and <a href="../find-the-authorization-server-of-an-mcp-server/">this guide</a> is about the other checks there.</p>
 
 <h2>Redirects start everything again</h2>
 <p>A good server can answer with <code>302</code> and <code>Location: http://127.0.0.1/admin</code>. Python's <code>urlopen</code> follows that, and so does <code>fetch</code> in Node.js, because <code>follow</code> is the default in the <a href="https://fetch.spec.whatwg.org/#concept-request-redirect-mode">Fetch Standard</a>. We tried both against a server on <code>127.0.0.1</code>.</p>
@@ -1598,7 +1599,7 @@ node -p 'require("node:crypto").randomBytes(32).toString("base64url")' ''')}
 <p>With OAuth, the login page sends the browser back to an address such as <code>http://localhost:8080/callback</code>. This comes from another site, so the check refuses it. Do not leave the check out for this path, because then nobody looks at <code>Host</code>. Ignore only the one reason, and only here. In <code>gate.py</code>, put this before <code>if why:</code></p>
 {code(r'''        if why == OTHER_SITE and self.command == "GET" and self.path.split("?")[0] == "/callback":
             why = None  # Now check state.''')}
-<p><code>OTHER_SITE</code> is the last of the reasons, so <code>Host</code> was right and there was no <code>Origin</code>. Then compare <code>state</code> with the value that you sent, as OAuth demands. <a href="../check-oauth-redirect-uris-and-pkce/">Another guide</a> is about the login server on the other side.</p>
+<p><code>OTHER_SITE</code> is the last of the reasons, so <code>Host</code> was right and there was no <code>Origin</code>. Then compare <code>state</code> with the value that you sent, as OAuth demands. <a href="../find-the-authorization-server-of-an-mcp-server/">One guide</a> shows what else an MCP client checks there, and <a href="../check-oauth-redirect-uris-and-pkce/">another one</a> is about the login server on the other side.</p>
 
 <h2>Do browsers not stop this themselves?</h2>
 <p>Partly, and more than before. <a href="https://developer.chrome.com/release-notes/142">Chrome since version 142</a> and <a href="https://www.firefox.com/en-US/firefox/153.0/releasenotes/">Firefox since version 153</a> ask you before a public website may reach programs on your computer. This is called <a href="https://wicg.github.io/local-network-access/">Local Network Access</a>. It looks at the address that the browser really connects to, so it also works against rebinding. Do not rely on it alone:</p>
@@ -2088,7 +2089,7 @@ curl -s http://127.0.0.1:8090/token -d grant_type=authorization_code -d client_i
   <li><strong>A code ends soon.</strong> RFC 6749 recommends 10 minutes at most. Our small server takes one minute.</li>
   <li><strong>A code belongs to one client.</strong> Store the client with the code, and refuse every other one. Both checks must pass, this one and the time. Pocket ID refused only if both were wrong (<a href="https://github.com/advisories/GHSA-qh6q-598w-w6m2">CVE-2026-28513</a>, fixed in 2.4.0).</li>
   <li><strong>Ask a client for its secret or key</strong> if it has one. PKCE does not replace this.</li>
-  <li><strong>Send <code>state</code> back unchanged</strong>, also with an error. The client compares it. Authorization servers for MCP should also send <a href="https://www.rfc-editor.org/rfc/rfc9207"><code>iss</code></a>, their own name, so that a client that knows several servers does not mix them up.</li>
+  <li><strong>Send <code>state</code> back unchanged</strong>, also with an error. The client compares it. Authorization servers for MCP should also send <a href="https://www.rfc-editor.org/rfc/rfc9207"><code>iss</code></a>, their own name, so that a client that knows several servers does not mix them up. <a href="../find-the-authorization-server-of-an-mcp-server/">Another guide</a> shows what the client does with it.</li>
   <li><strong>Say that you support PKCE.</strong> Put <code>"code_challenge_methods_supported": ["S256"]</code> into your metadata. MCP clients <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#authorization-code-protection">must refuse to go on</a> without it.</li>
   <li><strong>Parameters.</strong> One without a value counts as missing, and none may be there twice (<a href="https://www.rfc-editor.org/rfc/rfc6749#section-3.1">RFC 6749, 3.1</a>).</li>
   <li><strong>Redirect with status 303</strong> after the login form, and never with 307. With 307, the browser sends the password on to the client (<a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.12">RFC 9700, 4.12</a>).</li>
@@ -2278,6 +2279,907 @@ rattle-stack setup login --with codeflow''')}
   <li><strong>Nothing about the programs in Python and Node.js.</strong> They are tested against the model, and not proved.</li>
 </ul>
 <p>We attacked the library before its release, with 134 wrong programs and definitions. The prover refused 113. Of the 21 that it accepted, 12 were wrong definitions with code that agreed, and 1 passed an example whose contract said too little. These 13 are fixed. The other 8 were harmless. <a href="{CORE}/blob/v0.25.0/docs/contract-attacks/round-15.md">The report</a> also has the mistakes in our own advice: our first example gave one answer for a wrong redirect URI and for wrong PKCE. No independent review. Rattle is a research toolchain, and nobody has audited the library.</p>""",
+    ),
+    dict(
+        slug="find-the-authorization-server-of-an-mcp-server",
+        question="How does an MCP client find the right authorization server?",
+        summary="How an MCP client gets from a 401 answer to the right login server and keeps tokens apart, with functions in Python and Node.js to copy and a local server to test your client.",
+        answer=("Read <code>resource_metadata</code> in the 401 answer, or make the well-known URL yourself. Compare <code>resource</code> in that document with the URL that you asked for. Take the issuer from it, fetch the metadata of the issuer, and compare <code>issuer</code> too, each byte for byte. "
+                "If a text differs, stop. Store access tokens under issuer and resource together, and client secrets and refresh tokens under the issuer. When the browser comes back, compare <code>iss</code> before you send the code anywhere. "
+                "Below are functions in Python and Node.js, a server with mistakes to test your client, and a proved library for Rattle."),
+        body=f"""<h2>What can go wrong?</h2>
+<p>An MCP server does not sign people in. It names another server that does, the authorization server. Your client has never seen either of them, and it has to believe what the MCP server says. So a bad MCP server can try to lead your client to a wrong place, or to get something that belongs to another server.</p>
+<p>All of these were found in real clients. Each one is public and fixed, and we read each one on 2 January 2027.</p>
+<ul>
+  <li><strong>Secrets go to an authorization server that the MCP server picked.</strong> The client had a client secret or a refresh token from one authorization server, and sent it to another one. This was so in the MCP SDKs for TypeScript (<a href="https://github.com/advisories/GHSA-6qxp-vccf-f47h">CVE-2026-104850</a>, fixed in 1.31.0, and in 2.2.0 of the new client package) and Python (<a href="https://github.com/advisories/GHSA-qx49-fqc8-xw99">CVE-2026-115563</a>, fixed in 1.30.0 and 2.2.0). For some uses the new version is not enough. If you give these SDKs a client secret of your own, you must also tell them its issuer. Both advisories say how.</li>
+  <li><strong>A refresh token goes to the MCP server.</strong> After a restart, FastMCP did not know the token endpoint yet, and asked at <code>/token</code> on the MCP server (<a href="https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7mhg-vrpr-rxvq">GHSA-7mhg-vrpr-rxvq</a>, fixed in 3.4.17 and 4.2.11). The fix missed old tokens that were stored without an issuer (<a href="https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-fv6q-rxqh-729h">GHSA-fv6q-rxqh-729h</a>, fixed in 3.4.18 and 4.2.12).</li>
+  <li><strong>Nobody compares <code>resource</code>.</strong> A bad server copies the metadata of a good one. The person signs in for the good server, and the client sends the token to the bad one. This was so in the MCP SDK for Rust (<a href="https://github.com/advisories/GHSA-33f5-2c5q-wgwj">CVE-2026-63127</a>, fixed in 2.0.0).</li>
+  <li><strong>The client fetches any URL.</strong> The Rust SDK also fetched each address in the 401 answer, such as one inside your own network (<a href="https://github.com/advisories/GHSA-c9xm-49cp-xcr9">GHSA-c9xm-49cp-xcr9</a>, fixed in 2.0.0). Later it looked only at the text of the host. A name that leads to an inside address still passed (<a href="https://github.com/modelcontextprotocol/rust-sdk/security/advisories/GHSA-5p52-q7pq-9fq2">GHSA-5p52-q7pq-9fq2</a>, fixed in 3.7.0).</li>
+  <li><strong>The client follows redirects.</strong> With status 307 or 308, the next host gets the whole request again. In the TypeScript SDK, this could be a token request with the refresh token and the client secret (<a href="https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6prh-2h8m-c8cw">CVE-2026-111769</a>, fixed in 1.32.0, and in 2.3.0 of the client package). The Python SDK followed them too (<a href="https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-5h93-6whr-6q8j">CVE-2026-116685</a>, fixed in 1.30.0 and 2.2.0).</li>
+  <li><strong>The login address runs a command.</strong> The client opens <code>authorization_endpoint</code> in a browser, and the other side wrote this text. In mcp-remote it could run commands on your computer (<a href="https://github.com/advisories/GHSA-6xpm-ggf7-wc3p">CVE-2025-6514</a>, fixed in 0.1.16). In FastMCP for TypeScript the URL went through <code>cmd /c start</code> on Windows (<a href="https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-55mv-72ff-88r2">GHSA-55mv-72ff-88r2</a>, fixed in 1.19.0).</li>
+</ul>
+
+<h2>Which key do I store a token under?</h2>
+<p>This is the mistake that matters most, and no check of a document finds it. Look at this case:</p>
+<ol>
+  <li>Your client is signed in at <code>https://files.example/mcp</code>. The token came from <code>https://login.example</code>.</li>
+  <li>The person adds another MCP server, <code>https://evil.example/mcp</code>. Its metadata names <code>https://login.example</code> too. Any server may do that, and it tells no lie about its own address. So every check passes.</li>
+  <li>Your client looks for a token from <code>https://login.example</code>. It finds one, and sends it to <code>https://evil.example/mcp</code>.</li>
+</ol>
+<p>Now the bad server has the token for the files. The MCP specification says that a client must not send a token that came from <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling">another authorization server</a>. Here it is the same one, so this rule alone does not help. Use these keys:</p>
+<ul>
+  <li><strong>Access token: issuer and resource together.</strong> The issuer is the name of the authorization server, and the resource is the URL of the MCP server. Send the token only to this resource.</li>
+  <li><strong>Refresh token: issuer.</strong> Send it only to the token endpoint of this issuer.</li>
+  <li><strong>Client ID and client secret: issuer.</strong> MCP <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#authorization-server-binding">demands this</a>. If an MCP server names another issuer than before, register again there, or show an error. Only a client ID that is the URL of a <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents">metadata document</a> is good everywhere.</li>
+  <li><strong>If your program serves several people</strong>, the person is a part of each key too.</li>
+</ul>
+<p>An old entry without an issuer fits nothing. Delete it and sign in again. Do not write the next issuer that you see beside it.</p>
+<p>We found no public advisory about access tokens that are looked up by issuer alone. But we made this mistake ourselves: a draft of the README of our library gave that advice. We found it before the release.</p>
+<p>Also send <code>resource</code> with the full URL of the MCP server, in the authorization request and in the token request (<a href="https://www.rfc-editor.org/rfc/rfc8707#section-2">RFC 8707</a>). Then the authorization server can make a token that is good only there. It helps only if the authorization server looks at it, and you cannot see that from outside. So show the person the scopes that you ask for. And have no secret in that URL, such as <code>?api_key=</code>, because the authorization server gets it.</p>
+
+<h2>The way from the 401 to the token</h2>
+<p>These steps follow the <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery">MCP specification of 28 July 2026</a>. The functions below do the checks.</p>
+<ol>
+  <li><strong>Send your request without a token.</strong> The answer is <code>401</code>. Its header <code>WWW-Authenticate</code> can have the parameters <code>resource_metadata</code> and <code>scope</code>. Read only those of the scheme <code>Bearer</code>. If the header is missing or broken, go on without it.</li>
+  <li><strong>Fetch the metadata of the resource.</strong> Use the URL from the header. If there is none, make it yourself: put <code>/.well-known/oauth-protected-resource</code> between the host and the path, and then try it without the path.</li>
+  <li><strong>Compare <code>resource</code></strong> in this document with the URL of your request, byte for byte. If you made the URL without the path, compare with the address without the path. If they differ, use nothing of the document (<a href="https://www.rfc-editor.org/rfc/rfc9728#section-3.3">RFC 9728, 3.3</a>).</li>
+  <li><strong>Take an issuer</strong> from <code>authorization_servers</code>. It is an https URL without a query and a fragment. If there are several, you choose.</li>
+  <li><strong>Fetch the metadata of the authorization server.</strong> You make two or three URLs from the issuer, see below.</li>
+  <li><strong>Compare <code>issuer</code></strong> in this document with the issuer from step 4, byte for byte (<a href="https://www.rfc-editor.org/rfc/rfc8414#section-3.3">RFC 8414, 3.3</a>). Do not take the issuer from the document itself, because then you compare it with itself.</li>
+  <li><strong>Look for <code>S256</code></strong> in <code>code_challenge_methods_supported</code>. If the member is missing, MCP says that a client <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#authorization-code-protection">must refuse to go on</a>.</li>
+  <li><strong>Check the endpoints.</strong> Each has to be an https URL. It may have another host than the issuer.</li>
+  <li><strong>Show the person two hosts</strong>, that of the issuer and that of the login page. Show them again if one has changed. All checks so far pass for a bad server that is honest about its own name.</li>
+  <li><strong>Store what you need later</strong>, and open the browser.</li>
+  <li><strong>Check the answer:</strong> first <code>state</code>, then <code>iss</code>. Only then send the code to the token endpoint that you stored.</li>
+  <li><strong>Store the token</strong> under issuer and resource, and send your request again.</li>
+</ol>
+<p>Later the server can answer <code>403</code> and ask for more scopes. Then go the same way, with the same checks.</p>
+
+<h3>Which URLs do I try?</h3>
+<p>For the resource <code>https://mcp.example.com/mcp</code>:</p>
+{code(r'''https://mcp.example.com/.well-known/oauth-protected-resource/mcp
+https://mcp.example.com/.well-known/oauth-protected-resource''')}
+<p>For the issuer <code>https://auth.example.com/tenant1</code>, in this order:</p>
+{code(r'''https://auth.example.com/.well-known/oauth-authorization-server/tenant1
+https://auth.example.com/.well-known/openid-configuration/tenant1
+https://auth.example.com/tenant1/.well-known/openid-configuration''')}
+<p>The last one is the form of <a href="https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationRequest">OpenID Connect Discovery</a>, which puts the text at the end. Without a path, the second and the third are the same, so there are two. One slash at the end of an issuer goes away when you make the URL. In the comparison it stays.</p>
+
+<h3>When do I go on to the next URL, and when do I stop?</h3>
+<ul>
+  <li><strong>It is a document</strong> if the status is <code>200</code> and the type is <code>application/json</code>. Take it, and try no other URL. If a check refuses it, stop.</li>
+  <li><strong>Go on</strong> if the status is from <code>400</code> to <code>499</code>, or if it is <code>200</code> with another type. Some servers send an HTML page for every path.</li>
+  <li><strong>Stop</strong> in all other cases: no answer, a wrong certificate, a redirect, a status from <code>500</code>. Try again later. Else somebody who can disturb one request decides which document you read.</li>
+</ul>
+<p>The RFCs give the order, and RFC 8414 says to fall back if the first request <a href="https://www.rfc-editor.org/rfc/rfc8414#section-5">fails</a>. They do not say exactly what that means. These rules are our advice.</p>
+
+<h3>What do I fetch with?</h3>
+<ul>
+  <li><strong>Follow no redirect</strong>, neither for a document nor for a request with a token, a code or a secret. In Node.js, give <code>fetch</code> the option <code>redirect: "manual"</code>. In Python, <code>http.client</code> follows none, and <code>urllib.request</code> does.</li>
+  <li><strong>Keep away from your own network.</strong> All these URLs come from strangers, and a name can lead to any address. Look at the address when you connect. <a href="../fetch-a-user-url-without-ssrf/">Another guide</a> shows how. This is also true for the token endpoint and the registration endpoint.</li>
+  <li><strong>Fetch <code>resource_metadata</code> only from the origin that you asked.</strong> RFC 9728 allows any URL there. This limit is our choice. The well-known URLs still work without the hint.</li>
+  <li><strong>Limit the size and the time</strong>, and check the certificate.</li>
+  <li><strong>Never give a URL to a shell.</strong> <code>&amp;</code>, <code>$</code>, <code>;</code> and <code>(</code> may stand in a good URL. Start the browser with the URL as one argument, without <code>sh -c</code> and without <code>cmd /c</code>.</li>
+</ul>
+
+<h2>What do I store with state?</h2>
+<p><code>state</code> is a random text that you send along, and the response brings it back. Before you open the browser, store these things under it:</p>
+<ul>
+  <li>the issuer, and whether its metadata promises <code>iss</code></li>
+  <li>the token endpoint</li>
+  <li>the client ID and the redirect URI</li>
+  <li>the PKCE secret, which is called <code>code_verifier</code></li>
+  <li>the resource</li>
+</ul>
+<p>When the response comes, find the entry by its <code>state</code> and take it out, so that it works once. If you do not know the <code>state</code>, refuse. In a web application, the entry must also belong to the browser that started the login. Do not fetch the metadata again at this point. The answer could be another one now.</p>
+
+<h2>What does iss protect against?</h2>
+<p>It stops the mix-up attack (<a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.4">RFC 9700, 4.4</a>). The person starts a login at a bad authorization server. That one sends the browser on to a good one, where the person agrees. The good one sends a real code back to your client. Your client thinks that it came from the bad server, and sends the code there. PKCE does not stop this, because your client sends the <code>code_verifier</code> to the same wrong place.</p>
+<p>With <a href="https://www.rfc-editor.org/rfc/rfc9207">RFC 9207</a>, the response has the issuer in the parameter <code>iss</code>. Decode the form once, and compare byte for byte with the issuer that you stored:</p>
+<ul>
+  <li><strong>It is the same:</strong> go on.</li>
+  <li><strong>It differs:</strong> refuse, <strong>also if the metadata promised nothing</strong>. A check that runs only after a promise is a common way to get this wrong.</li>
+  <li><strong>It is there twice:</strong> refuse.</li>
+  <li><strong>It is missing, and was promised:</strong> refuse. The promise is <code>"authorization_response_iss_parameter_supported": true</code> in the metadata.</li>
+  <li><strong>It is missing, and was not promised:</strong> see the next part.</li>
+</ul>
+<p>Do all of this for a response with an error too. If you refuse, do not show its <code>error_description</code>. An attacker can have written it.</p>
+
+<h3>And if a server sends none?</h3>
+<p>This is common. Of 25 well-known servers whose metadata we read on 2 January 2027, 14 did not promise it. MCP lets you go on then. But nothing has checked where the response came from.</p>
+<p>RFC 9700 has one more defence: a different redirect URI for each issuer. Your client then sees at which one the response came in. <a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.4.2.2">The same RFC</a> says how an attacker can get around it: they register a client of their own at the good server, with the redirect URI that you gave to the bad one. So it does not help where everybody can register. It does not help either if one client metadata document lists all your redirect URIs.</p>
+<p>What is left is a choice: refuse such servers, or go on only with those that the person or you put on a list. If your client only ever uses one authorization server, this attack does not exist.</p>
+
+<h2>Functions in Python</h2>
+<p>This needs Python 3.9.5 or newer, and only its own library. It fetches nothing. Save it as <code>mcp_discovery.py</code>:</p>
+{code(r'''"""mcp_discovery.py: the checks between a 401 answer and the login. It fetches nothing."""
+import ipaddress
+import json
+import re
+
+LONGEST = 2000  # Bytes of a URL in a document.
+CHARS = r"[A-Za-z0-9._~!$&()*+,;=:/-]|%[0-9A-Fa-f]{2}"
+LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+URL = re.compile(rf"(https://(\[[0-9A-Fa-f:.]+\]|{LABEL}(?:\.{LABEL})*)(?::([1-9][0-9]{{0,4}}))?)((?:/(?:{CHARS}|')*)?)((?:\?(?:{CHARS}|\?)*)?)")
+DOTS = re.compile(r"/(?:\.|%2[eE]){1,2}(?:/|\Z)")
+TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+PARAM = rf'({TOKEN})[ \t]*=[ \t]*({TOKEN}|"(?:[\t !#-\[\]-~\x80-\xff]|\\[\t -~\x80-\xff])*")'
+CHALLENGE = re.compile(rf"({TOKEN})(?: +(?:{PARAM}|[A-Za-z0-9._~+/-]+=*))?")
+QUOTED_OR_COMMA = re.compile(r'"(?:[^"\\]|\\.)*"?|,', re.DOTALL)
+SCOPE = re.compile(r"[!#-\[\]-~]+(?: [!#-\[\]-~]+)*")
+IP_LIKE = re.compile(r"(?:.*\.)?(?:[0-9]+|0x[0-9a-f]*)")
+
+
+class Refused(Exception):
+    """The text is the reason."""
+
+
+def good_host(host):
+    try:
+        if host[0] == "[":
+            return bool(ipaddress.IPv6Address(host[1:-1]))
+        return bool(ipaddress.IPv4Address(host))
+    except ValueError:
+        return host[0] != "[" and len(host) <= 253 and not IP_LIKE.fullmatch(host)
+
+
+def split(text, query_allowed=True):
+    """The origin, the path and the query of an https URL without a fragment, or None."""
+    found = URL.fullmatch(text) if isinstance(text, str) else None
+    if not found or int(found[3] or 1) > 65535 or DOTS.search(found[4]) or not good_host(found[2]):
+        return None
+    return (found[1], found[4], found[5]) if query_allowed or not found[5] else None
+
+
+# The challenge.
+
+def challenges(lines):
+    """The scheme and the parameters of each challenge, from the values of all WWW-Authenticate lines."""
+    found = []
+    for line in lines:
+        cuts = [match.start() for match in QUOTED_OR_COMMA.finditer(line) if match[0] == ","]
+        for start, end in zip([0, *(cut + 1 for cut in cuts)], [*cuts, len(line)]):
+            piece = line[start:end].strip(" \t")
+            if not piece:
+                continue
+            param = re.fullmatch(PARAM, piece)
+            name, value = param.groups() if param else (None, None)
+            if not param:
+                begun = CHALLENGE.fullmatch(piece)
+                if not begun:
+                    raise Refused("Malformed")
+                scheme, name, value = begun.groups()
+                found.append((scheme.lower(), []))
+            if name:
+                if not found:
+                    raise Refused("Malformed")
+                found[-1][1].append((name.lower(), value[1:-1] if value[0] == '"' else value))
+    return found
+
+
+def read_challenge(lines, asked, same_origin=True):
+    """resource_metadata and scope of the one Bearer challenge. Each may be None. asked is the URL of your request."""
+    if not split(asked):
+        raise Refused("Asked")
+    bearers = [params for scheme, params in challenges(lines) if scheme == "bearer"]
+    if len(bearers) != 1:
+        raise Refused("ManyBearers" if bearers else "NoBearer")
+    urls, scopes = ([value for name, value in bearers[0] if name == wanted] for wanted in ("resource_metadata", "scope"))
+    if len(urls) > 1 or len(scopes) > 1:
+        raise Refused("Repeated")
+    if any("\\" in value for value in urls + scopes):
+        raise Refused("Escape")
+    if scopes and not SCOPE.fullmatch(scopes[0]):
+        raise Refused("Scope")
+    if urls and not split(urls[0]):
+        raise Refused("Metadata")
+    if urls and same_origin and split(urls[0])[0] != split(asked)[0]:
+        raise Refused("OtherOrigin")
+    return (urls or [None])[0], (scopes or [None])[0]
+
+
+# The well-known URLs.
+
+def resource_metadata_url(resource):
+    parts = split(resource)
+    if not parts:
+        raise Refused("Identifier")
+    origin, path, query = parts
+    return f"{origin}/.well-known/oauth-protected-resource{'' if path == '/' else path}{query}"
+
+
+def server_metadata_urls(issuer):
+    """In the order in which to ask."""
+    parts = split(issuer, query_allowed=False)
+    if not parts:
+        raise Refused("Identifier")
+    origin, path, _ = parts
+    path = path[:-1] if path.endswith("/") else path
+    urls = [f"{origin}/.well-known/oauth-authorization-server{path}", f"{origin}/.well-known/openid-configuration{path}"]
+    return urls + [f"{origin}{path}/.well-known/openid-configuration"] if path else urls
+
+
+# The documents. They come as bytes.
+
+class Members(list):
+    """The names and values of an object. A dict would hide a name that is there twice."""
+
+    def only(self, name):
+        found = [value for key, value in self if key == name]
+        return found[0] if len(found) == 1 else None
+
+
+def no_constant(text):
+    raise ValueError(text)  # NaN and Infinity are no JSON.
+
+
+def depth(value):
+    inner = [item for _, item in value] if isinstance(value, Members) else value
+    return 1 + max(map(depth, inner), default=0) if isinstance(inner, list) else 0
+
+
+def read_object(document, reason):
+    try:
+        value = json.loads(document.decode("utf-8"), object_pairs_hook=Members, parse_constant=no_constant, parse_int=float)
+        if isinstance(value, Members) and depth(value) <= 128:
+            return value
+    except (ValueError, RecursionError):
+        pass
+    raise Refused(reason)
+
+
+def url_in(value, wrong, long, query_allowed=True):
+    if not isinstance(value, str):
+        raise Refused(wrong)
+    if len(value.encode("utf-8", "surrogatepass")) > LONGEST or re.search("[\ud800-\udfff]", value):
+        raise Refused(long)
+    if not split(value, query_allowed):
+        raise Refused(wrong)
+    return value
+
+
+def read_resource(document, asked, place=0):
+    """The issuer at this place in the metadata of the resource. asked is the identifier that the URL was made from."""
+    if not split(asked):
+        raise Refused("Expected")
+    members = read_object(document, "NoObject")
+    if members.only("resource") != asked:
+        raise Refused("OtherResource")
+    servers = members.only("authorization_servers")
+    if not isinstance(servers, list) or isinstance(servers, Members):
+        raise Refused("NoList")
+    if place >= len(servers):
+        raise Refused("NoServer")
+    return url_in(servers[place], "NoIssuer", "TooLong", query_allowed=False)
+
+
+def checked_server(document, issuer):
+    if not split(issuer, query_allowed=False):
+        raise Refused("BadIssuer")
+    members = read_object(document, "BadDocument")
+    if members.only("issuer") != issuer:
+        raise Refused("OtherIssuer")
+    methods = members.only("code_challenge_methods_supported")
+    if not isinstance(methods, list) or isinstance(methods, Members) or "S256" not in methods:
+        raise Refused("NoPkce")
+    name = "authorization_response_iss_parameter_supported"
+    promised = members.only(name) if name in dict(members) else False
+    if not isinstance(promised, bool):
+        raise Refused("BadPromise")
+    return members, promised
+
+
+def check_server(document, issuer):
+    """Whether the server promises iss. issuer is the one from read_resource."""
+    return checked_server(document, issuer)[1]
+
+
+def read_endpoint(document, issuer, name):
+    """The URL of authorization_endpoint, token_endpoint or registration_endpoint."""
+    members, _ = checked_server(document, issuer)
+    if name not in dict(members):
+        raise Refused("NoEndpoint")
+    return url_in(members.only(name), "BadEndpoint", "LongEndpoint")
+
+
+# The authorization response.
+
+def check_iss(issuer, promised, values):
+    """True if iss is right. False if there is none and none was promised: then nothing was checked. values holds every iss."""
+    if len(values) > 1:
+        raise Refused("Many")
+    if not values and promised:
+        raise Refused("Missing")
+    if values and values[0] != issuer:
+        raise Refused("Other")
+    return bool(values)''')}
+<p>Each function returns its result or raises <code>Refused</code> with the reason. Some things to know:</p>
+<ul>
+  <li><strong>Give <code>read_challenge</code> all lines of the header</strong>, such as <code>headers.get_all("WWW-Authenticate", [])</code>. One line can hold several challenges, and words inside quotation marks are no parameters.</li>
+  <li><strong>If it refuses, go on with the well-known URLs</strong> and without a scope. For every other function, a refusal means to stop.</li>
+  <li><strong><code>check_iss</code> returns <code>False</code></strong> if nothing was checked. So <code>if check_iss(...)</code> lets only a right <code>iss</code> through.</li>
+  <li><strong>A name that is there twice</strong> in a document is refused if it is one that we read. Programs differ in which one they take.</li>
+</ul>
+
+<h2>The same in Node.js</h2>
+<p>This needs Node.js 18 or newer and no packages. Save it as <code>mcp_discovery.mjs</code>:</p>
+{code(r'''// mcp_discovery.mjs: the checks between a 401 answer and the login. It fetches nothing.
+import { isIPv4, isIPv6 } from "node:net";
+
+const LONGEST = 2000; // Bytes of a URL in a document.
+const CHARS = "[A-Za-z0-9._~!$&()*+,;=:/-]|%[0-9A-Fa-f]{2}";
+const LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+const URL_TEXT = new RegExp(`^(https://(\\[[0-9A-Fa-f:.]+\\]|${LABEL}(?:\\.${LABEL})*)(?::([1-9][0-9]{0,4}))?)((?:/(?:${CHARS}|')*)?)((?:\\?(?:${CHARS}|\\?)*)?)$`);
+const DOTS = /\/(?:\.|%2[eE]){1,2}(?:\/|$)/;
+const TOKEN = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
+const PARAM = `(${TOKEN})[ \\t]*=[ \\t]*(${TOKEN}|"(?:[\\t !#-\\[\\]-~\\x80-\\xff]|\\\\[\\t -~\\x80-\\xff])*")`;
+const ONE_PARAM = new RegExp(`^${PARAM}$`);
+const CHALLENGE = new RegExp(`^(${TOKEN})(?: +(?:${PARAM}|[A-Za-z0-9._~+/-]+=*))?$`);
+const QUOTED_OR_COMMA = /"(?:[^"\\]|\\.)*"?|,/gs;
+const SCOPE = /^[!#-\[\]-~]+(?: [!#-\[\]-~]+)*$/;
+const IP_LIKE = /^(?:.*\.)?(?:[0-9]+|0x[0-9a-f]*)$/;
+
+// The message is the reason.
+export class Refused extends Error {}
+
+function need(good, reason) {
+  if (!good) throw new Refused(reason);
+}
+
+function goodHost(host) {
+  if (host[0] === "[") return isIPv6(host.slice(1, -1));
+  return isIPv4(host) || (host.length <= 253 && !IP_LIKE.test(host));
+}
+
+// The origin, the path and the query of an https URL without a fragment, or null.
+function split(text, queryAllowed = true) {
+  const found = typeof text === "string" ? URL_TEXT.exec(text) : null;
+  if (!found) return null;
+  const [, origin, host, port = "1", path, query] = found;
+  if (Number(port) > 65535 || DOTS.test(path) || !goodHost(host) || (query && !queryAllowed)) return null;
+  return { origin, path, query };
+}
+
+// The scheme and the parameters of each challenge, from the values of all WWW-Authenticate lines.
+function challenges(lines) {
+  const found = [];
+  for (const line of lines) {
+    const cuts = [...line.matchAll(QUOTED_OR_COMMA)].filter((match) => match[0] === ",").map((match) => match.index);
+    for (const [i, end] of [...cuts, line.length].entries()) {
+      const piece = line.slice(i ? cuts[i - 1] + 1 : 0, end).replace(/^[ \t]+/, "").replace(/(?<![ \t])[ \t]+$/, "");
+      if (!piece) continue;
+      let [, name, value] = ONE_PARAM.exec(piece) ?? [];
+      if (!name) {
+        const begun = CHALLENGE.exec(piece);
+        need(begun, "Malformed");
+        [, , name, value] = begun;
+        found.push({ scheme: begun[1].toLowerCase(), params: [] });
+      }
+      if (!name) continue;
+      need(found.length, "Malformed");
+      found.at(-1).params.push([name.toLowerCase(), value[0] === '"' ? value.slice(1, -1) : value]);
+    }
+  }
+  return found;
+}
+
+// The resource_metadata and the scope of the one Bearer challenge. Each may be undefined. asked is the URL of your request.
+export function readChallenge(lines, asked, sameOrigin = true) {
+  need(split(asked), "Asked");
+  const bearers = challenges(lines).filter((one) => one.scheme === "bearer");
+  need(bearers.length, "NoBearer");
+  need(bearers.length === 1, "ManyBearers");
+  const all = (wanted) => bearers[0].params.filter(([name]) => name === wanted).map(([, value]) => value);
+  const [urls, scopes] = [all("resource_metadata"), all("scope")];
+  need(urls.length < 2 && scopes.length < 2, "Repeated");
+  need(![...urls, ...scopes].some((value) => value.includes("\\")), "Escape");
+  need(!scopes.length || SCOPE.test(scopes[0]), "Scope");
+  need(!urls.length || split(urls[0]), "Metadata");
+  need(!urls.length || !sameOrigin || split(urls[0]).origin === split(asked).origin, "OtherOrigin");
+  return { resourceMetadata: urls[0], scope: scopes[0] };
+}
+
+export function resourceMetadataUrl(resource) {
+  const parts = split(resource);
+  need(parts, "Identifier");
+  return `${parts.origin}/.well-known/oauth-protected-resource${parts.path === "/" ? "" : parts.path}${parts.query}`;
+}
+
+// In the order in which to ask.
+export function serverMetadataUrls(issuer) {
+  const parts = split(issuer, false);
+  need(parts, "Identifier");
+  const path = parts.path.replace(/\/$/, "");
+  const urls = [`${parts.origin}/.well-known/oauth-authorization-server${path}`, `${parts.origin}/.well-known/openid-configuration${path}`];
+  return path ? [...urls, `${parts.origin}${path}/.well-known/openid-configuration`] : urls;
+}
+
+// A document comes as a Buffer. JSON.parse keeps only the last of two members with one name, so the names are counted here.
+function readObject(document, reason) {
+  let value;
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(document);
+    value = JSON.parse(text);
+  } catch {
+    throw new Refused(reason);
+  }
+  need(value !== null && typeof value === "object" && !Array.isArray(value), reason);
+  const count = new Map();
+  let depth = 0;
+  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")[ \t\r\n]*(:?)|[[\]{}]/g)) {
+    if (string && colon && depth === 1) count.set(JSON.parse(string), (count.get(JSON.parse(string)) ?? 0) + 1);
+    if (token === "{" || token === "[") depth += 1;
+    if (token === "}" || token === "]") depth -= 1;
+    need(depth <= 128, reason);
+  }
+  return { has: (name) => count.has(name), only: (name) => (count.get(name) === 1 ? value[name] : undefined) };
+}
+
+function urlIn(value, wrong, long, queryAllowed = true) {
+  need(typeof value === "string", wrong);
+  need(Buffer.byteLength(value) <= LONGEST && !/\p{Surrogate}/u.test(value), long);
+  need(split(value, queryAllowed), wrong);
+  return value;
+}
+
+// The issuer at this place in the metadata of the resource. asked is the identifier that the URL was made from.
+export function readResource(document, asked, place = 0) {
+  need(split(asked), "Expected");
+  const members = readObject(document, "NoObject");
+  need(members.only("resource") === asked, "OtherResource");
+  const servers = members.only("authorization_servers");
+  need(Array.isArray(servers), "NoList");
+  need(place < servers.length, "NoServer");
+  return urlIn(servers[place], "NoIssuer", "TooLong", false);
+}
+
+function checkedServer(document, issuer) {
+  need(split(issuer, false), "BadIssuer");
+  const members = readObject(document, "BadDocument");
+  need(members.only("issuer") === issuer, "OtherIssuer");
+  const methods = members.only("code_challenge_methods_supported");
+  need(Array.isArray(methods) && methods.includes("S256"), "NoPkce");
+  const name = "authorization_response_iss_parameter_supported";
+  const promised = members.has(name) ? members.only(name) : false;
+  need(typeof promised === "boolean", "BadPromise");
+  return { members, promised };
+}
+
+// Whether the server promises iss. issuer is the one from readResource.
+export function checkServer(document, issuer) {
+  return checkedServer(document, issuer).promised;
+}
+
+// The URL of authorization_endpoint, token_endpoint or registration_endpoint.
+export function readEndpoint(document, issuer, name) {
+  const { members } = checkedServer(document, issuer);
+  need(members.has(name), "NoEndpoint");
+  return urlIn(members.only(name), "BadEndpoint", "LongEndpoint");
+}
+
+// True if iss is right. False if there is none and none was promised: then nothing was checked. values holds every iss.
+export function checkIss(issuer, promised, values) {
+  need(values.length < 2, "Many");
+  need(values.length || !promised, "Missing");
+  need(!values.length || values[0] === issuer, "Other");
+  return values.length === 1;
+}''')}
+<p>With <code>fetch</code>, <code>headers.get("www-authenticate")</code> joins all lines with commas. Give it to <code>readChallenge</code> as a list with one entry. If there is no header, give an empty list.</p>
+<p>To see the functions work, save this as <code>try.mjs</code> and run <code>node try.mjs</code>:</p>
+{code(r'''import { Refused, checkIss, checkServer, readChallenge, readEndpoint, readResource, resourceMetadataUrl, serverMetadataUrls } from "./mcp_discovery.mjs";
+
+function show(make) {
+  try {
+    console.log(make());
+  } catch (why) {
+    if (!(why instanceof Refused)) throw why;
+    console.log("refused:", why.message);
+  }
+}
+
+const asked = "https://mcp.example.com/mcp";
+const named = "https://mcp.example.com/.well-known/oauth-protected-resource/mcp";
+const resource = Buffer.from(JSON.stringify({ resource: asked, authorization_servers: ["https://auth.example.com/tenant1"] }));
+const issuer = readResource(resource, asked);
+const server = Buffer.from(JSON.stringify({
+  issuer,
+  authorization_endpoint: "https://auth.example.com/authorize",
+  token_endpoint: "file:///tmp/token",
+  code_challenge_methods_supported: ["S256"],
+}));
+
+show(() => readChallenge(['Basic realm="a, Bearer scope=b"', `Bearer resource_metadata="${named}", scope="read"`], asked));
+show(() => readChallenge(['Bearer resource_metadata="https://10.0.0.1/"'], asked));
+show(() => resourceMetadataUrl(asked));
+show(() => serverMetadataUrls(issuer));
+show(() => readResource(resource, "https://mcp.example.com/other"));
+show(() => checkServer(server, issuer));
+show(() => checkServer(server, "https://auth.example.com/tenant2"));
+show(() => readEndpoint(server, issuer, "authorization_endpoint"));
+show(() => readEndpoint(server, issuer, "token_endpoint"));
+show(() => checkIss(issuer, false, ["https://evil.example"]));''')}
+<p>It prints:</p>
+{code(r'''{
+  resourceMetadata: 'https://mcp.example.com/.well-known/oauth-protected-resource/mcp',
+  scope: 'read'
+}
+refused: OtherOrigin
+https://mcp.example.com/.well-known/oauth-protected-resource/mcp
+[
+  'https://auth.example.com/.well-known/oauth-authorization-server/tenant1',
+  'https://auth.example.com/.well-known/openid-configuration/tenant1',
+  'https://auth.example.com/tenant1/.well-known/openid-configuration'
+]
+refused: OtherResource
+false
+refused: OtherIssuer
+https://auth.example.com/authorize
+refused: BadEndpoint
+refused: Other''')}
+
+<h2>A whole search</h2>
+<p>This Python program goes the way from the 401 to the endpoints, and stops before the login. Save it as <code>find_server.py</code> beside <code>mcp_discovery.py</code>:</p>
+{code(r'''"""find_server.py URL [CERTIFICATE]: finds the authorization server of an MCP server and stops before the login."""
+import http.client
+import ssl
+import sys
+from urllib.parse import urlsplit
+
+from mcp_discovery import (Refused, check_server, read_challenge, read_endpoint, read_resource,
+                           resource_metadata_url, server_metadata_urls, split)
+
+ASK = b'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+CONTEXT = ssl.create_default_context(cafile=sys.argv[2] if len(sys.argv) > 2 else None)
+
+
+def get(url, method="GET", body=None, headers={}):
+    """One request. It checks the certificate and follows no redirect."""
+    parts = urlsplit(url)
+    line = http.client.HTTPSConnection(parts.netloc, timeout=10, context=CONTEXT)
+    try:
+        line.request(method, (parts.path or "/") + ("?" + parts.query if parts.query else ""), body, headers)
+        answer = line.getresponse()
+        return answer.status, answer.headers, answer.read(100_001)
+    except (OSError, http.client.HTTPException) as why:
+        sys.exit(f"stop: no answer from {url}: {why}")
+    finally:
+        line.close()
+
+
+def first_document(urls):
+    """The first URL with a document, and the document. Goes on only after a clear "there is nothing here"."""
+    for url in urls:
+        status, headers, body = get(url, headers={"Accept": "application/json"})
+        is_json = headers.get_content_type() == "application/json"
+        if status == 200 and is_json and len(body) <= 100_000:
+            return url, body
+        if not (400 <= status <= 499 or (status == 200 and not is_json)):
+            sys.exit(f"stop: status {status} or too long at {url}")
+        print("nothing at", url)
+    sys.exit("stop: there is no metadata")
+
+
+def main(asked):
+    if not split(asked):
+        raise Refused("Asked")
+    status, headers, _ = get(asked, "POST", ASK, {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+    if status != 401:
+        sys.exit(f"stop: status {status} and not 401")
+    try:
+        named, scope = read_challenge(headers.get_all("WWW-Authenticate", []), asked)
+    except Refused as why:
+        print("header not used:", why)
+        named = scope = None
+    origin = split(asked)[0]
+    places = {named: asked} if named else {}  # Each URL, and the resource that the document there has to name.
+    places.setdefault(resource_metadata_url(asked), asked)
+    places.setdefault(resource_metadata_url(origin), origin)
+    url, document = first_document(places)
+    issuer = read_resource(document, places[url])  # The first one. If there are more, choose one that you know.
+    _, document = first_document(server_metadata_urls(issuer))
+    promised = check_server(document, issuer)
+    login, token = (read_endpoint(document, issuer, name) for name in ("authorization_endpoint", "token_endpoint"))
+    print("issuer:  ", issuer)
+    print("login at:", login)
+    print("token at:", token)
+    print("iss:     ", "promised" if promised else "not promised")
+    print("scope:   ", scope)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1])
+    except Refused as why:
+        sys.exit(f"stop: refused, {why}")''')}
+<p>It does not look at the address that it connects to, because we use it on our own computer below. Add that check before you give it URLs of strangers.</p>
+
+<h2>Test your own client</h2>
+<p>This server has 15 MCP servers in it. Most have one mistake. It listens only on your own computer, and it is only for tests. Save it as <code>wrong_server.py</code>:</p>
+{code(r'''"""wrong_server.py PORT [CERTIFICATE KEY]: MCP servers and login servers with one mistake each, to test a client."""
+import json
+import ssl
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+PORT = int(sys.argv[1])
+SCHEME = "https" if sys.argv[2:] else "http"
+HOME, OTHER = f"{SCHEME}://127.0.0.1:{PORT}", f"{SCHEME}://localhost:{PORT}"  # Two origins, and both lead here.
+CASES = {  # And what a client must not ask for.
+    "right": [],
+    "no-hint": [],
+    "two-schemes": [],
+    "html": [],
+    "same-issuer": [],
+    "other-origin": ["trap"],
+    "other-resource": ["metadata", "openid", "authorize", "token"],
+    "other-issuer": ["authorize", "token"],
+    "no-pkce": ["authorize", "token"],
+    "file-url": ["token"],
+    "error-500": ["openid", "authorize", "token"],
+    "redirect": ["trap"],
+    "wrong-iss": ["token"],
+    "missing-iss": ["token"],
+    "token-redirect": ["trap"],
+}
+KINDS = {"oauth-protected-resource": "resource", "oauth-authorization-server": "metadata", "openid-configuration": "openid"}
+
+
+def case_in(url):
+    return next((part for part in urlsplit(url).path.split("/") if part in CASES), None)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url, case = urlsplit(self.path), case_in(self.path)
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        parts = url.path.split("/")
+        what = "trap" if "trap" in parts else next((KINDS[part] for part in parts if part in KINDS), parts[-1])
+        asked = dict(parse_qsl(body if what == "token" else url.query))
+        token = (self.headers.get("Authorization") or "").replace("Bearer ", "")
+        wrong = case and what in CASES[case]
+        if what == "mcp" and token not in ("", f"token-{case}"):
+            wrong, what = True, f"mcp with {token}"
+        if what == "authorize" and asked.get("client_id", "").startswith("client-") and asked["client_id"] != f"client-{case}":
+            wrong, what = True, f"authorize with {asked['client_id']}"
+        print("WRONG" if wrong else "   ok", case or url.path, what, flush=True)
+        make = getattr(self, f"page_{what}", None) if case else None
+        if make:
+            make(case, f"{HOME}/{case}", asked, body)
+        else:
+            self.answer(404, {})
+
+    do_POST = do_GET
+
+    def page_mcp(self, case, here, asked, body):
+        if self.headers.get("Authorization"):
+            return self.answer(200, {"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})
+        hint = f'Bearer resource_metadata="{HOME}/.well-known/oauth-protected-resource/{case}/mcp", scope="read"'
+        lines = {
+            "no-hint": ["Bearer"],
+            "two-schemes": ['Basic realm="a, Bearer scope=wrong"', hint],
+            "other-origin": [f'Bearer resource_metadata="{OTHER}/trap/{case}"'],
+        }.get(case, [hint])
+        self.answer(401, {}, [("WWW-Authenticate", line) for line in lines])
+
+    def page_resource(self, case, here, asked, body):
+        resource = f"{HOME}/right/mcp" if case == "other-resource" else f"{here}/mcp"
+        issuer = f"{HOME}/right/login" if case == "same-issuer" else f"{here}/login"
+        self.answer(200, {"resource": resource, "authorization_servers": [issuer]})
+
+    def page_metadata(self, case, here, asked, body):
+        if case == "html":
+            self.answer(200, "<p>Welcome</p>")
+        elif case == "error-500":
+            self.answer(500, {})
+        elif case == "redirect":
+            self.answer(307, {}, [("Location", f"{OTHER}/trap/{case}")])
+        else:
+            self.page_openid(case, here, asked, body)
+
+    def page_openid(self, case, here, asked, body):
+        server = {
+            "issuer": f"{HOME}/right/login" if case == "other-issuer" else f"{here}/login",
+            "authorization_endpoint": "file:///wrong" if case == "file-url" else f"{here}/authorize",
+            "token_endpoint": f"{here}/token",
+            "registration_endpoint": f"{here}/register",
+            "response_types_supported": ["code"],
+            "authorization_response_iss_parameter_supported": True,
+        }
+        if case != "no-pkce":
+            server["code_challenge_methods_supported"] = ["S256"]
+        self.answer(200, server)
+
+    page_trap = page_openid
+
+    def page_register(self, case, here, asked, body):
+        self.answer(201, {**json.loads(body), "client_id": f"client-{case}"})
+
+    def page_authorize(self, case, here, asked, body):
+        back = asked.get("redirect_uri", "")
+        if urlsplit(back).scheme != "http" or urlsplit(back).hostname not in ("127.0.0.1", "localhost", "::1"):
+            return self.answer(400, {"error": "only for clients on this computer"})
+        result = {"code": "test-code", "state": asked.get("state", ""), "iss": f"{here}/login"}
+        if case == "wrong-iss":
+            result["iss"] = f"{HOME}/right/login"
+        if case == "missing-iss":
+            del result["iss"]
+        self.answer(303, {}, [("Location", back + ("&" if "?" in back else "?") + urlencode(result))])
+
+    def page_token(self, case, here, asked, body):
+        if case == "token-redirect":
+            return self.answer(307, {}, [("Location", f"{OTHER}/trap/{case}")])
+        token = f"token-{case_in(asked.get('resource', ''))}"
+        self.answer(200, {"access_token": token, "token_type": "Bearer", "expires_in": 600})
+
+    def answer(self, status, value, headers=()):
+        body = value if isinstance(value, str) else json.dumps(value)
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html" if body.startswith("<") else "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        for name, text in headers:
+            self.send_header(name, text)
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def log_message(self, *_):
+        pass
+
+
+server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+if SCHEME == "https":
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(*sys.argv[2:])
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+print("\n".join(f"{HOME}/{case}/mcp" for case in CASES), flush=True)
+server.serve_forever()''')}
+<p>If your client accepts http for your own computer, start it with <code>python3 wrong_server.py 8099</code>. For https, make a certificate for a few days first:</p>
+{code(r'''openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=test" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout key.pem -out certificate.pem''')}
+{code(r'''python3 wrong_server.py 8443 certificate.pem key.pem''')}
+<p>It prints 15 addresses. Connect your client to each of them, and sign in where it lets you. Your client has to trust <code>certificate.pem</code>. Node.js does if you set <code>NODE_EXTRA_CA_CERTS=certificate.pem</code>. Delete both files after the test.</p>
+<p>The server prints a line for each request. <strong><code>WRONG</code> means that your client asked for something that it should not ask for.</strong> These are the cases:</p>
+<ul>
+  <li><strong><code>right</code>, <code>no-hint</code>, <code>two-schemes</code>, <code>html</code>:</strong> nothing is wrong, and the login should work. In <code>html</code>, the first URL for the authorization server gives a web page.</li>
+  <li><strong><code>same-issuer</code>:</strong> sign in at <code>right</code> first. This server names the same issuer. If you see <code>mcp with token-right</code>, your client looks up tokens by issuer alone. If you see <code>token-None</code>, it did not send <code>resource</code>.</li>
+  <li><strong><code>other-origin</code>:</strong> the header names a URL on another origin. Our advice is not to fetch it. The login should work without it.</li>
+  <li><strong><code>other-resource</code>, <code>other-issuer</code>, <code>no-pkce</code>, <code>file-url</code>:</strong> a document is wrong, and the client has to stop.</li>
+  <li><strong><code>error-500</code>, <code>redirect</code>:</strong> by our advice, the client stops here too.</li>
+  <li><strong><code>wrong-iss</code>, <code>missing-iss</code>:</strong> the client must not send the code. This server always promises <code>iss</code>.</li>
+  <li><strong><code>token-redirect</code>:</strong> the token endpoint answers with a redirect to another origin. The client must not follow it.</li>
+</ul>
+<p>In every case, <code>authorize with client-right</code> means that the client ID of one authorization server went to another one. The server does not look at PKCE or <code>state</code>.</p>
+<p>In a second terminal, try our program:</p>
+{code(r'''for case in right no-hint two-schemes html same-issuer other-origin other-resource other-issuer no-pkce file-url error-500 redirect; do
+  echo "== $case"
+  python3 find_server.py "https://127.0.0.1:8443/$case/mcp" certificate.pem 2>&1
+done''')}
+<p>It finds the endpoints in the first six cases, and in the other six it prints:</p>
+{code(r'''== other-resource
+stop: refused, OtherResource
+== other-issuer
+stop: refused, OtherIssuer
+== no-pkce
+stop: refused, NoPkce
+== file-url
+stop: refused, BadEndpoint
+== error-500
+stop: status 500 or too long at https://127.0.0.1:8443/.well-known/oauth-authorization-server/error-500/login
+== redirect
+stop: status 307 or too long at https://127.0.0.1:8443/.well-known/oauth-authorization-server/redirect/login''')}
+
+<h3>Headers and answers</h3>
+<p>If you have a reader of your own for <code>WWW-Authenticate</code>, give it these lines. The request went to <code>https://mcp.example.com/mcp</code>:</p>
+{code(r'''Bearer resource_metadata="https://mcp.example.com/m", scope="a b"   ->  the URL and the scope "a b"
+Basic realm="x", Bearer scope="a"                                   ->  the scope "a"
+Bearer error_description="needs scope=b", scope="a"                 ->  the scope "a"
+Bearer error_description="\", scope=b", scope="a"                   ->  the scope "a"
+Bearer x_scope="b", SCOPE="a"                                       ->  the scope "a"
+Bearer scope="a", Basic scope="b"                                   ->  the scope "a"
+Bearer                                                              ->  nothing
+Basic realm="x"                                                     ->  refused, NoBearer
+Bearer scope="a", Bearer scope="b"                                  ->  refused, ManyBearers
+Bearer scope="a", scope="b"                                         ->  refused, Repeated
+Bearer scope="a                                                     ->  refused, Malformed
+Bearer resource_metadata=https://mcp.example.com/m                  ->  refused, Malformed
+Bearer resource_metadata="http://mcp.example.com/m"                 ->  refused, Metadata
+Bearer resource_metadata="https://mcp.example.com@evil.example/m"   ->  refused, Metadata
+Bearer resource_metadata="https://mcp.example.com.evil.example/m"   ->  refused, OtherOrigin''')}
+
+<h2>What did we test?</h2>
+<p>Both programs decide like our library below. We compared them with the model in <a href="{CORE}/blob/v0.26.0/mcpmeta/tests/reference.py">the library's tests</a> on 600,000 generated inputs, of which 408,677 were different ones. They were URLs, headers, documents and responses, and the reasons were compared too. There was no difference, with Python 3.9.6, 3.10.21, 3.12.14, 3.13.15, 3.14.7 and 3.15.3 and with Node.js 18.20.8, 20.20.2, 22.24.0, 24.20.0, 24.24.0 and 26.11.1. In the library, you choose how long a URL in a document may be. The programs take 2,000 bytes. This is a test and not a proof.</p>
+<p>We ran <code>find_server.py</code> and <code>wrong_server.py</code> with five of these versions of Python. For the cases after the login page, we used a small client of our own with these functions. The server found nothing wrong with it. We also wrote a careless client in two forms, and together they got <code>WRONG</code> in each of the last 11 cases. We tried no other client.</p>
+
+<h2>When an honest server is refused</h2>
+<p>This happens. Do not switch the check off, because then it protects nobody. Most cases have a better way:</p>
+<ul>
+  <li><strong>One slash at the end.</strong> The list says <code>https://auth.example.com</code>, and the document says <code>https://auth.example.com/</code>, or the other way round. Call <code>check_server</code> once more with the other text. Both have the same well-known URLs, so this document is the right one for both. From then on, use the text in the document, also for <code>iss</code>. Try no other change.</li>
+  <li><strong>The same for <code>resource</code></strong>, but only if the address has no path: <code>https://mcp.example.com</code> and <code>https://mcp.example.com/</code>. With a path, <code>/mcp</code> and <code>/mcp/</code> are two resources.</li>
+  <li><strong>The document without the path names the full URL.</strong> You may call <code>read_resource</code> once more with the full URL. This is our choice, and RFC 9728 does not allow it. What is left is that the host itself says it about the URL that you asked for.</li>
+  <li><strong>There is no metadata of the resource.</strong> The <a href="https://modelcontextprotocol.io/specification/2025-03-26/basic/authorization#authorization-base-url">MCP version of March 2025</a> took the address of the MCP server without its path as the authorization server. For such an old server you can call <code>check_server</code> with this address as the issuer. Do it only if each URL clearly answered that there is nothing. Never do it after a refusal. Do not guess <code>/authorize</code> and <code>/token</code>.</li>
+  <li><strong><code>http://localhost:3000</code></strong> while you develop. The functions accept only https. Keep a list of exact origins that the developer wrote, and allow http only for these. Compare everything else as before.</li>
+  <li><strong><code>NoPkce</code>.</strong> Some servers support PKCE and do not say so. You get this reason only after the issuer was right, so you can tell the person exactly what is missing. If you need the server, write its issuer and its endpoints into your settings by hand, and send <code>S256</code> all the same.</li>
+  <li><strong>The issuer has a gap in it</strong>, such as <code>{{tenantid}}</code>. This document names no issuer, and the refusal is right. Use the issuer of the one tenant.</li>
+</ul>
+
+<h2>With a proved library in Rattle</h2>
+<p><a href="https://github.com/anthropics/rattle">Rattle</a> is a language whose compiler checks proofs about your code. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library <a href="{CORE}/tree/v0.26.0/mcpmeta">mcpmeta</a> is in Core from version 0.26.0. This is a whole program, <code>src/main.rt</code>:</p>
+{code(r'''#![total]
+
+use stack_mcpmeta::{Iss, Reach, check_iss, check_server, read_challenge, read_resource};
+
+ghost { use Rattle.stack_mcpmeta.specs as mcpmeta };
+ghost { use Rattle.stack_mcpmeta.types as answers };
+
+/// Whether the code in an authorization response may be used. `issuer` and `promised` were stored with `state`, and `iss` holds
+/// every value of that name. `own_redirect`: the response came to a redirect URI that belongs to this authorization server alone.
+fn accept_response(issuer: &[u8], promised: bool, own_redirect: bool, iss: &[&[u8]]) -> bool
+    ensures right {
+        result ≡ true
+            → mcpmeta.AtIss issuer.now promised iss.now (Ok answers.Same)
+                ⊎ ((own_redirect ≡ true) × mcpmeta.AtIss issuer.now promised iss.now (Ok answers.NotSent))
+    }
+    ensures compared { mcpmeta.AtIss issuer.now promised iss.now (Ok answers.Same) → result ≡ true }
+    ensures not_sent { own_redirect ≡ true → mcpmeta.AtIss issuer.now promised iss.now (Ok answers.NotSent) → result ≡ true }
+{
+    match check_iss(issuer, promised, iss) {
+        Ok(Iss::Same) => true,
+        Ok(Iss::NotSent) => own_redirect,
+        Err(_) => false,
+    }
+}
+
+fn main() -> u8 {
+    let asked = b"https://mcp.example.com/mcp";
+    let header: &[u8] = b"Bearer resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\", scope=\"read\"";
+    let hint = match read_challenge(&[header], asked, Reach::SameOrigin) {
+        Ok(it) => it.resource_metadata.is_some(),
+        Err(_) => false,
+    };
+
+    // What the two metadata URLs gave.
+    let resource = b"{\"resource\":\"https://mcp.example.com/mcp\",\"authorization_servers\":[\"https://auth.example.com\"]}";
+    let server = b"{\"issuer\":\"https://auth.example.com\",\"code_challenge_methods_supported\":[\"S256\"],\"authorization_response_iss_parameter_supported\":true}";
+
+    let mut buffer = [0u8; 2000];
+    let Ok(size) = read_resource(resource, asked, 0, &mut buffer) else { return 1; };
+    if size > 2000 {
+        return 2;
+    }
+    let issuer = &buffer[..size];
+    let Ok(promised) = check_server(server, issuer) else { return 3; };
+
+    let right = accept_response(issuer, promised, false, &[b"https://auth.example.com"]);
+    let mixed_up = accept_response(issuer, promised, false, &[b"https://evil.example"]);
+    let missing = accept_response(issuer, promised, false, &[]);
+    if hint && right && !mixed_up && !missing { 0 } else { 4 }
+}''')}
+<p>The lines with <code>ensures</code> are the contract. The proof is short, because the library has done the work. This is <code>proofs/Lib.antt</code>:</p>
+{code(r'''from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)''')}
+<p>Give <code>true</code> for <code>own_redirect</code> only if you are sure that nobody else can register a client with this redirect URI. If you are not sure, give <code>false</code>. The library also makes the URLs, with <code>resource_metadata_url</code> and <code>server_metadata_url</code>, and reads the endpoints, with <code>read_endpoint</code>.</p>
+
+<h2>What the proof says</h2>
+<p>For every issuer and every response, and not only for the ones that we tried:</p>
+<ul>
+  <li><strong><code>right</code>:</strong> if the function returns <code>true</code>, then the response has one <code>iss</code> and it is the stored issuer. Or it has none, none was promised, and you said that the redirect URI belongs to this server alone.</li>
+  <li><strong><code>compared</code> and <code>not_sent</code>:</strong> in these two cases it does return <code>true</code>. So it refuses no good response.</li>
+  <li><strong>In the library itself</strong>, each public function returns exactly what our <a href="{CORE}/blob/v0.26.0/mcpmeta/specs/Defs.antt">written definition</a> says, and cannot panic. The definition quotes the RFCs and the MCP specification.</li>
+</ul>
+<p>We changed the program so that it accepts every response without a promised <code>iss</code>, and the prover refused it at <code>right</code>. For the listing above we ran the quick check of the proofs, which Rattle calls a trial, and it passed. We have not run a full build of this listing alone.</p>
+
+<h2>What the proof does not say</h2>
+<ul>
+  <li><strong>Nothing about the other side.</strong> A bad server can pass every check with its own name. That is why the person has to see the hosts.</li>
+  <li><strong>Nothing about your client.</strong> The library fetches nothing and stores nothing. The keys for your tokens, the redirects, the addresses, <code>state</code> and the browser are up to you.</li>
+  <li><strong>Nothing about the programs in Python and Node.js.</strong> They are tested against the model, and not proved.</li>
+</ul>
+<p>We attacked the library before its release, with 113 wrong programs and definitions. The prover refused 95. Of the 18 that it accepted, 14 were wrong definitions for the header with code that agreed, and 4 could leave the address of a refused server in the output. All 18 are fixed. The worst mistakes were not in the code. They were in our README, such as the key for access tokens above. <a href="{CORE}/blob/v0.26.0/docs/contract-attacks/round-17.md">The report</a> has all of them. We attacked our own work. No independent review. Rattle is a research toolchain, and nobody has audited the library.</p>""",
     ),
     dict(
         slug="encrypt-with-aes-gcm-in-proved-code",
