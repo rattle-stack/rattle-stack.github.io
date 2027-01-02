@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000612">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How do I check a DPoP proof on my server? · RattleStack</title>
+  <meta name="description" content="How a server checks a DPoP proof from RFC 9449, so that a stolen access token is not enough, with functions in Python and Node.js to copy and a program to test your server.">
+  <link rel="canonical" href="https://rattle-stack.github.io/guides/check-a-dpop-proof-on-your-server/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RattleStack">
+  <meta property="og:title" content="How do I check a DPoP proof on my server? · RattleStack">
+  <meta property="og:description" content="How a server checks a DPoP proof from RFC 9449, so that a stolen access token is not enough, with functions in Python and Node.js to copy and a program to test your server.">
+  <meta property="og:url" content="https://rattle-stack.github.io/guides/check-a-dpop-proof-on-your-server/">
+  <meta property="og:image" content="https://rattle-stack.github.io/assets/rattlestack.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="../../assets/rattlestack.png">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="../../" class="brand"><img src="../../assets/rattlestack.png" alt="" width="36" height="36">RattleStack</a>
+      <nav aria-label="Main">
+        <a href="https://rattle-stack.github.io/registry/">Packages</a>
+        <a href="../../guides/" aria-current="page">Guides</a>
+        <a href="https://github.com/rattle-stack">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker"><a href="../">Guides</a></p>
+        <h1>How do I check a DPoP proof on my server?</h1>
+        <p class="answer">Ask for exactly one <code>DPoP</code> header, and check its signature with the public key in its own header. Then compare <code>htm</code>, <code>htu</code>, <code>iat</code> and <code>ath</code> with the request and the access token. The step that matters most: compare the thumbprint of that key with <code>cnf.jkt</code> in the access token, because everybody can make a right proof with a key of their own. Then put the proof into a store that refuses it the second time. Refuse a token that is tied to a key if it comes as <code>Bearer</code>. Below are functions in Python and Node.js, a program to test your server, and a proved library for Rattle.</p>
+      </div>
+    </div>
+    <div class="wrap prose">
+<h2>What is a DPoP proof?</h2>
+<p>A bearer token works for everybody who has it, such as somebody who reads your log files. With DPoP, from <a href="https://www.rfc-editor.org/rfc/rfc9449">RFC 9449</a>, the access token is tied to a key pair of the client. For each request, the client signs a small token with its private key. This is the proof. A thief who has only the access token cannot make one.</p>
+<pre><code>GET /data HTTP/1.1
+Host: api.example.com
+Authorization: DPoP ACCESS-TOKEN
+DPoP: HEADER.CLAIMS.SIGNATURE</code></pre>
+<p>HEADER and CLAIMS are base64url texts of these two:</p>
+<pre><code>{&quot;typ&quot;: &quot;dpop+jwt&quot;, &quot;alg&quot;: &quot;ES256&quot;, &quot;jwk&quot;: {&quot;kty&quot;: &quot;EC&quot;, &quot;crv&quot;: &quot;P-256&quot;, &quot;x&quot;: &quot;...&quot;, &quot;y&quot;: &quot;...&quot;}}
+{&quot;jti&quot;: &quot;a random text&quot;, &quot;htm&quot;: &quot;GET&quot;, &quot;htu&quot;: &quot;https://api.example.com/data&quot;, &quot;iat&quot;: 1798900000, &quot;ath&quot;: &quot;the hash of the access token&quot;}</code></pre>
+<p>The access token has the other half. It is the hash of the public key, which is called the thumbprint (<a href="https://www.rfc-editor.org/rfc/rfc7638">RFC 7638</a>):</p>
+<pre><code>{&quot;sub&quot;: &quot;...&quot;, &quot;exp&quot;: 1798900600, &quot;cnf&quot;: {&quot;jkt&quot;: &quot;0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I&quot;}}</code></pre>
+<p><a href="https://www.rfc-editor.org/rfc/rfc9700#section-2.2.1">RFC 9700</a> says that servers should tie access tokens to their sender, with DPoP or with client certificates.</p>
+
+<h2>What goes wrong in practice?</h2>
+<p>All of these were found in real software. Each one is public and fixed, and we read each one on 2 January 2027.</p>
+<ul>
+  <li><strong>The key of the proof is not compared with the right thing.</strong> A library for Solid compared a field that the sender can write, and not the hash of the key (<a href="https://github.com/advisories/GHSA-xmh9-rg6f-j3mr">GHSA-xmh9-rg6f-j3mr</a>, fixed in identity-token-verifier 0.5.2). Duende IdentityServer did not check <code>cnf</code> well enough in its local APIs, so a leaked token worked without the key (<a href="https://github.com/advisories/GHSA-v9xq-2mvm-x8xc">CVE-2024-49755</a>, fixed in 7.0.8).</li>
+  <li><strong>The key has a private part.</strong> PyJWT took a key with <code>x</code> of one person and <code>d</code> of another one, and checked signatures with <code>d</code>. A server that made the thumbprint from <code>x</code> then accepted a thief (<a href="https://github.com/advisories/GHSA-x33g-cr3x-6449">CVE-2026-102275</a>, fixed in 2.15.0). The library liboauth2 accepted proofs with a private key in them, which the RFC forbids (<a href="https://github.com/advisories/GHSA-3pf6-g4x4-jm46">CVE-2026-54431</a>, fixed in 2.3.0).</li>
+  <li><strong>The store forgets.</strong> In Spring Security, the list of used proofs had a fixed size. An attacker could fill it until an entry fell out, and then send the old proof again (<a href="https://spring.io/security/cve-2026-41707">CVE-2026-41707</a>, fixed in 7.0.7 and 7.1.1, and in 6.5.12 for customers).</li>
+  <li><strong>The store says "new" for an old proof.</strong> Keycloak asked the database how many rows had changed. In its stateless mode with MySQL or MariaDB, the driver counted in another way, and replays passed (<a href="https://github.com/keycloak/keycloak/security/advisories/GHSA-xpwp-2pcm-8xq3">CVE-2026-90997</a>, fixed in 26.7.4).</li>
+  <li><strong>A refresh token is good without its key.</strong> With some settings, the authorization server in Spring Security gave out new access tokens that were tied to no key (<a href="https://spring.io/security/cve-2026-59467">CVE-2026-59467</a>, fixed in 7.0.10, 7.1.4 and 7.2.1).</li>
+  <li><strong>A huge key keeps the server busy.</strong> The sender chooses the key in the proof. With a very large RSA key, one check took seconds in web-token for PHP (<a href="https://github.com/web-token/jwt-framework/security/advisories/GHSA-96f8-m4jr-72xj">CVE-2026-137560</a>, fixed in 3.4.13, 4.0.9, 4.1.11 and 4.2.6).</li>
+</ul>
+
+<h2>What do I check, and in which order?</h2>
+<p>RFC 9449 lists the checks in <a href="https://www.rfc-editor.org/rfc/rfc9449#section-4.3">section 4.3</a> and allows any order. This one works well for a request to your API:</p>
+<ol>
+  <li><strong>One <code>Authorization</code> header.</strong> Refuse two with status 400, also if one of them is right (<a href="https://www.rfc-editor.org/rfc/rfc9449#figure-19">figure 19</a>). Refuse a token that stands in the query or the body too.</li>
+  <li><strong>The access token itself:</strong> its signature, dates, issuer and audience. A proof does not replace this. If you ask the authorization server by introspection, look first whether <code>active</code> is <code>true</code>. For a token that is revoked, the answer is only <code>{"active": false}</code> (<a href="https://www.rfc-editor.org/rfc/rfc7662#section-2.2">RFC 7662</a>). It has no <code>cnf</code>, so it looks like a token that is tied to nothing.</li>
+  <li><strong>What the token is tied to.</strong> If it has <code>cnf</code>, it may come only with the scheme <code>DPoP</code>. As <code>Bearer</code> <a href="https://www.rfc-editor.org/rfc/rfc9449#section-7.2">you must refuse it</a>, or a thief just writes another word. If <code>cnf</code> is there and has no good <code>jkt</code>, refuse the token.</li>
+  <li><strong>Exactly one <code>DPoP</code> header.</strong> Do not take the first of two.</li>
+  <li><strong>The header of the proof.</strong> <code>typ</code> is <code>dpop+jwt</code>, so that no other signed token can pass as a proof. <code>alg</code> is on your own short list and is asymmetric: never <code>none</code>, never <code>HS256</code>. There is one <code>jwk</code>, its type fits <code>alg</code>, and it has no <code>d</code>, which is the private part.</li>
+  <li><strong>The signature</strong>, with the key in <code>jwk</code>. Everywhere else it is a mistake to trust a key that comes with the message. Here it is right, because step 10 gives the key its meaning.</li>
+  <li><strong><code>htm</code> and <code>htu</code>:</strong> the method and the URL of this request. The URL has a part of its own below.</li>
+  <li><strong><code>nonce</code></strong>, if you use nonces, and then <strong><code>iat</code></strong>. We take 300 seconds for the past and 60 for the future. Clocks of honest clients are often ahead, and with 5 seconds you lose some of them.</li>
+  <li><strong><code>ath</code>:</strong> the base64url text of the SHA-256 hash of this access token. Missing is as bad as wrong.</li>
+  <li><strong>The thumbprint of the key is <code>cnf.jkt</code>.</strong> Make it yourself, from the same numbers that checked the signature.</li>
+  <li><strong>The store:</strong> this proof was not used before.</li>
+</ol>
+<p>Do nothing for the request before the last step has passed: change no data, give out no token, and use up no code.</p>
+
+<h3>Where do I get the URL from?</h3>
+<p><code>htu</code> has to be the URL of the request without query and fragment. Your program often sees another URL than the client, so you put it together:</p>
+<ul>
+  <li><strong>Scheme, host and port come from your configuration.</strong> Never take them from <code>Host</code> or <code>X-Forwarded-Host</code>. The sender writes these. With them, a proof that was made for another server passes at yours. If you have several names, look the name up in your own list, and refuse one that is not there.</li>
+  <li><strong>The path is the one that the client sent</strong>, before a proxy or a framework has changed it. If the proxy takes <code>/api</code> away, put it back. In Node.js it is <code>request.url</code>, and in Express <a href="https://expressjs.com/en/5x/api/request/"><code>req.originalUrl</code></a>. In ASGI it is <a href="https://asgi.readthedocs.io/en/latest/specs/www.html#http-connection-scope"><code>raw_path</code></a>, if the server gives it. <code>PATH_INFO</code> in WSGI is already decoded.</li>
+  <li><strong>Cut off the query and the fragment on both sides.</strong></li>
+  <li><strong>Make both sides equal before you compare.</strong> The RFC says that servers should do this. The case of scheme and host does not count, <code>:443</code> is the same as no port for https, no path is <code>/</code>, <code>%74</code> is <code>t</code>, and <code>%2f</code> is <code>%2F</code>. But <code>%2F</code> is never <code>/</code>, and in a path the case counts, and so does each slash. We do not resolve <code>/../</code>, because programs do that in different ways.</li>
+  <li><strong>Your router has to read the same path.</strong> If it takes <code>/files/a%2Fb</code> and <code>/files/a/b</code> for one page, the proof names one and you serve the other. Refuse paths with <code>%2F</code>, <code>//</code> or <code>/../</code> if you do not need them. Refuse a <code>#</code> in the path too.</li>
+</ul>
+
+<h3>How long do I keep a used proof?</h3>
+<p>Whoever sees a request can send it again until the proof is too old. Only your store stops this. <a href="https://www.rfc-editor.org/rfc/rfc9449#section-11.1">The RFC</a> does not force you to have one, so this is where servers differ most.</p>
+<ul>
+  <li><strong>Keep the hash of the thumbprint and <code>jti</code> together.</strong> Then an entry is always small, and one client cannot use up the <code>jti</code> of another.</li>
+  <li><strong>Look and insert in one step.</strong> If you ask "is it there?" and then insert, two requests at the same time both hear no.</li>
+  <li><strong>Keep the entry through the whole last second.</strong> In the second <code>iat + 300</code> the proof still passes. A lifetime of <code>iat + 300 - now</code> seconds ends just then, and the proof works once more. Add one second, and some more for clocks that differ. Our functions add 60.</li>
+  <li><strong>Count from <code>iat</code> and not from now.</strong> If the clock of the client is 60 seconds ahead, the proof lives for 360 seconds.</li>
+  <li><strong>If the store is full or does not answer, refuse the request.</strong> Never throw out an entry that still counts.</li>
+  <li><strong>Insert only after all other checks</strong>, or everybody can fill the store. At the token endpoint everybody can make right proofs, so limit the requests there.</li>
+  <li><strong>All processes that serve the same API need the same store.</strong> In Redis, <a href="https://redis.io/docs/latest/commands/set/"><code>SET key 1 NX EXAT time</code></a> is one step, with <code>until + 61</code> as the time. Only the answer <code>OK</code> means new. Set the memory policy to <code>noeviction</code>. Redis copies to its replicas a moment later, so an entry can get lost when a replica takes over. In SQL, make the hash the primary key, insert, and take the error for a second row as "used". We have tried neither of the two for this page.</li>
+  <li><strong>If a gateway checks the proof and your server does it again</strong> with the same store, the second check always refuses. Let one of them do it.</li>
+</ul>
+
+<h3>Do I need nonces?</h3>
+<p>The client writes <code>iat</code>. So somebody who can use its key for one minute can sign proofs for next month. A nonce from your server stops that (<a href="https://www.rfc-editor.org/rfc/rfc9449#section-11.2">11.2</a>). Without nonces, give out access tokens with a short life, because <code>ath</code> ties each proof to one token.</p>
+<ul>
+  <li>If the nonce is missing or unknown, answer <code>use_dpop_nonce</code> and send a new one in the header <code>DPoP-Nonce</code>. The client comes again.</li>
+  <li>If you use nonces, <a href="https://www.rfc-editor.org/rfc/rfc9449#section-11.3">never let a proof without one pass</a>.</li>
+  <li>Nobody may be able to guess them. Ours are an HMAC of the current 150 seconds, and the one before is good too. So you store nothing for them. They do not replace the store, because a nonce may be used many times.</li>
+  <li>The nonces of an authorization server and of an API are different ones. Use two secrets.</li>
+</ul>
+
+<h2>Functions in Python</h2>
+<p>This needs Python 3.9.5 or newer and the package <a href="https://pypi.org/project/cryptography/">cryptography</a>, because Python itself has no signatures. We ran it with cryptography 51.0.1. It takes ES256 and EdDSA with Ed25519. Save it as <code>dpop_check.py</code>:</p>
+<pre><code>&quot;&quot;&quot;dpop_check.py: checks a DPoP proof (RFC 9449) on the server. Needs the package cryptography.&quot;&quot;&quot;
+import base64
+import hashlib
+import hmac
+import ipaddress
+import json
+import re
+import threading
+import time
+from collections import namedtuple
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, utils
+from cryptography.hazmat.primitives.hashes import SHA256
+
+NEW_KEY = object()  # For jkt: nothing is tied to a key yet, so every key is right.
+Proof = namedtuple(&quot;Proof&quot;, &quot;jkt replay until&quot;)
+
+P = 2**255 - 19
+ORDER_8 = 0x7A03AC9277FDC74EC6CC392CFA53202A0F67100D760B3CBA4FD84D3D706A17C7
+SMALL = (0, 1, P - 1, ORDER_8, P - ORDER_8)  # Ed25519 keys with these numbers are weak: everybody can sign for them.
+LABEL = r&quot;[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?&quot;
+SITE = re.compile(rf&quot;(https?)://(\[[0-9a-f:.]+\]|{LABEL}(?:\.{LABEL})*)(?::([1-9][0-9]{{0,4}}))?&quot;)
+IP_LIKE = re.compile(r&quot;(?:.*\.)?(?:[0-9]+|0x[0-9a-f]*)&quot;)
+
+
+class Refused(Exception):
+    &quot;&quot;&quot;The text is the reason.&quot;&quot;&quot;
+
+
+def need(good, reason):
+    if not good:
+        raise Refused(reason)
+
+
+# Base64url and JSON, read strictly.
+
+def encode(data):
+    return base64.urlsafe_b64encode(data).rstrip(b&quot;=&quot;).decode()
+
+
+def decode(text):
+    &quot;&quot;&quot;The bytes, or None if this is not exactly the base64url text of them.&quot;&quot;&quot;
+    if not re.fullmatch(&quot;[A-Za-z0-9_-]*&quot;, text) or len(text) % 4 == 1:
+        return None
+    data = base64.urlsafe_b64decode(text + &quot;=&quot; * (-len(text) % 4))
+    return data if encode(data) == text else None
+
+
+class Members(list):
+    &quot;&quot;&quot;The names and values of an object. A dict would hide a name that is there twice.&quot;&quot;&quot;
+
+    def all(self, name):
+        return [value for key, value in self if key == name]
+
+    def text(self, name):
+        &quot;&quot;&quot;The string of this name, or None if it is missing, there twice, or no text.&quot;&quot;&quot;
+        found = self.all(name)
+        return found[0] if len(found) == 1 and is_text(found[0]) else None
+
+
+def is_text(value):
+    return isinstance(value, str) and not re.search(&quot;[\ud800-\udfff]&quot;, value)
+
+
+def no_constant(text):
+    raise ValueError(text)  # NaN and Infinity are no JSON.
+
+
+def depth(value):
+    inner = [item for _, item in value] if isinstance(value, Members) else value
+    return 1 + max(map(depth, inner), default=0) if isinstance(inner, list) else 0
+
+
+def read_object(data):
+    &quot;&quot;&quot;The Members of a JSON object, or None.&quot;&quot;&quot;
+    try:
+        value = json.loads(data.decode(&quot;utf-8&quot;), object_pairs_hook=Members, parse_constant=no_constant,
+                           parse_int=lambda text: float(text) if text[0] == &quot;-&quot; else int(text))
+        return value if isinstance(value, Members) and depth(value) &lt;= 128 else None
+    except (ValueError, RecursionError):
+        return None
+
+
+# The URL.
+
+def site(text):
+    &quot;&quot;&quot;Scheme, host and port of an origin, or None.&quot;&quot;&quot;
+    found = SITE.fullmatch(text.lower())
+    if not found:
+        return None
+    scheme, host, port = found.groups()
+    port = int(port or {&quot;http&quot;: 80, &quot;https&quot;: 443}[scheme])
+    try:
+        if host[0] == &quot;[&quot;:
+            host = ipaddress.IPv6Address(host[1:-1])
+        elif IP_LIKE.fullmatch(host):
+            host = ipaddress.IPv4Address(host)
+    except ValueError:
+        return None
+    return (scheme, host, port) if port &lt;= 65535 and len(str(host)) &lt;= 253 else None
+
+
+def path_units(path):
+    &quot;&quot;&quot;The characters of a path. %74 is t, %2f is %2F, and an escaped slash stays escaped.&quot;&quot;&quot;
+    units = []
+    for unit in re.findall(r&quot;%[0-9A-Fa-f]{2}|.&quot;, path or &quot;/&quot;, re.DOTALL):
+        char = chr(int(unit[1:], 16)) if len(unit) == 3 else &quot;&quot;
+        units.append(char if re.fullmatch(&quot;[A-Za-z0-9._~-]&quot;, char) else unit.upper() if char else unit)
+    return units
+
+
+def same_url(origin, target, htu):
+    &quot;&quot;&quot;Whether htu is the URL of the request. Queries and fragments do not count.&quot;&quot;&quot;
+    htu = re.split(&quot;[?#]&quot;, htu.encode().decode(&quot;latin-1&quot;), maxsplit=1)[0]  # Servers give target in Latin-1 too.
+    parts = re.fullmatch(r&quot;([^/]*//[^/]*)(/.*)?&quot;, htu, re.DOTALL)
+    here = site(origin)
+    return bool(parts and here) and site(parts[1]) == here and path_units(parts[2]) == path_units(re.split(&quot;[?#]&quot;, target, maxsplit=1)[0])
+
+
+# The key and the signature.
+
+def read_key(jwk, alg):
+    &quot;&quot;&quot;A function that checks a signature, and the thumbprint of the key.&quot;&quot;&quot;
+    need(isinstance(jwk, Members) and not jwk.all(&quot;d&quot;), &quot;BadKey&quot;)  # d is the private part.
+    kind, curve, names = {&quot;ES256&quot;: (&quot;EC&quot;, &quot;P-256&quot;, &quot;xy&quot;), &quot;EdDSA&quot;: (&quot;OKP&quot;, &quot;Ed25519&quot;, &quot;x&quot;)}[alg]
+    need(jwk.text(&quot;kty&quot;) == kind and jwk.text(&quot;crv&quot;) == curve, &quot;BadKey&quot;)
+    need(not jwk.all(&quot;use&quot;) or jwk.text(&quot;use&quot;) == &quot;sig&quot;, &quot;BadKey&quot;)
+    need(not jwk.all(&quot;alg&quot;) or jwk.text(&quot;alg&quot;) in (alg, curve), &quot;BadKey&quot;)
+    if jwk.all(&quot;key_ops&quot;):
+        ops = jwk.all(&quot;key_ops&quot;)
+        need(len(ops) == 1 and isinstance(ops[0], list) and not isinstance(ops[0], Members) and &quot;verify&quot; in ops[0], &quot;BadKey&quot;)
+    numbers = [decode(jwk.text(name) or &quot;&quot;) for name in names]
+    need(all(number is not None and len(number) == 32 for number in numbers), &quot;BadKey&quot;)
+    members = {&quot;crv&quot;: curve, &quot;kty&quot;: kind, **{name: jwk.text(name) for name in names}}
+    thumbprint = hashlib.sha256(json.dumps(members, separators=(&quot;,&quot;, &quot;:&quot;)).encode()).digest()
+
+    if alg == &quot;EdDSA&quot;:
+        y = int.from_bytes(numbers[0], &quot;little&quot;) % 2**255
+        need(y &lt; P and y not in SMALL, &quot;WeakKey&quot;)
+        return ed25519.Ed25519PublicKey.from_public_bytes(numbers[0]).verify, thumbprint
+    try:
+        key = ec.EllipticCurvePublicNumbers(*(int.from_bytes(number, &quot;big&quot;) for number in numbers), ec.SECP256R1()).public_key()
+    except ValueError:
+        raise Refused(&quot;BadKey&quot;) from None
+
+    def verify(signature, text):
+        r, s = (int.from_bytes(half, &quot;big&quot;) for half in (signature[:32], signature[32:]))
+        key.verify(utils.encode_dss_signature(r, s), text, ec.ECDSA(SHA256()))
+    return verify, thumbprint
+
+
+def is_type(value, name):
+    &quot;&quot;&quot;Whether typ or cty names this type. The case and &quot;application/&quot; in front do not count.&quot;&quot;&quot;
+    return is_text(value) and value.lower() in (name, &quot;application/&quot; + name)
+
+
+def read_header(text, algs):
+    data = decode(text)
+    need(data is not None and len(data) &lt;= 1024, &quot;Malformed&quot;)
+    header = read_object(data)
+    need(header is not None, &quot;Header&quot;)
+    alg = header.text(&quot;alg&quot;)
+    need(alg in (&quot;ES256&quot;, &quot;EdDSA&quot;) and alg in algs, &quot;Algorithm&quot;)
+    need(len(header.all(&quot;jwk&quot;)) == 1, &quot;NoKey&quot;)
+    return header, *read_key(header.all(&quot;jwk&quot;)[0], alg)
+
+
+def read_claims(header, payload, now, future):
+    &quot;&quot;&quot;The claims, after the rules that hold for every JSON Web Token.&quot;&quot;&quot;
+    names = [name for name, _ in header]
+    member = dict(header)
+    need(len(set(names)) == len(names) and all(map(is_text, names)), &quot;Jwt&quot;)
+    need(isinstance(member.get(&quot;kid&quot;, &quot;&quot;), str) and &quot;crit&quot; not in member, &quot;Jwt&quot;)
+    need(is_type(member.get(&quot;typ&quot;), &quot;dpop+jwt&quot;) and not is_type(member.get(&quot;cty&quot;), &quot;jwt&quot;), &quot;Jwt&quot;)
+    claims = read_object(payload) if len(payload) &lt;= 4096 else None
+    need(claims is not None and not claims.all(&quot;aud&quot;), &quot;Jwt&quot;)
+    for name in (&quot;iss&quot;, &quot;sub&quot;, &quot;jti&quot;):
+        need(len(claims.all(name)) &lt;= 1 and all(isinstance(value, str) for value in claims.all(name)), &quot;Jwt&quot;)
+    for name in (&quot;exp&quot;, &quot;nbf&quot;, &quot;iat&quot;):  # Whole numbers, and True is none.
+        need(len(claims.all(name)) &lt;= 1 and all(type(value) is int and value &lt; 2**64 for value in claims.all(name)), &quot;Jwt&quot;)
+    need(all(now &lt; value + future for value in claims.all(&quot;exp&quot;)), &quot;Jwt&quot;)
+    need(all(value &lt;= now + future for value in claims.all(&quot;nbf&quot;)), &quot;Jwt&quot;)
+    return claims
+
+
+def check(lines, method, origin, target, now, jkt, token=None, *, past=300, future=60, algs=(&quot;ES256&quot;, &quot;EdDSA&quot;), nonces=None):
+    &quot;&quot;&quot;All checks of RFC 9449, 4.3. Returns the thumbprint of the key, what to remember, and the last second in which the proof passes.
+
+    lines: the values of all DPoP headers. origin: from your configuration. target: the path as the client sent it.
+    jkt: the thumbprint that the access token, refresh token or code is tied to, or NEW_KEY.
+    token: the access token, if the request has one. nonces: those that are good now, or None if you use none.
+    &quot;&quot;&quot;
+    if token is not None and jkt is NEW_KEY or isinstance(nonces, str):
+        raise ValueError(&quot;An access token needs the thumbprint that it is tied to, and nonces is a list.&quot;)
+    need(lines, &quot;Missing&quot;)
+    need(len(lines) == 1, &quot;Repeated&quot;)
+    parts = lines[0].split(&quot;.&quot;)
+    need(len(parts) &gt; 1, &quot;Malformed&quot;)
+    header, verify, thumbprint = read_header(parts[0], algs)
+    payload, signature = (decode(part) for part in parts[1:]) if len(parts) == 3 else (None, None)
+    need(payload is not None and signature is not None and len(signature) == 64, &quot;Jwt&quot;)
+    try:
+        verify(signature, f&quot;{parts[0]}.{parts[1]}&quot;.encode())
+    except InvalidSignature:
+        raise Refused(&quot;Jwt&quot;) from None
+    claims = read_claims(header, payload, now, future)
+
+    jti, htu, iat = claims.text(&quot;jti&quot;), claims.text(&quot;htu&quot;), claims.all(&quot;iat&quot;)
+    need(jti is not None, &quot;Jti&quot;)
+    need(claims.text(&quot;htm&quot;) == method, &quot;Method&quot;)
+    need(htu is not None and same_url(origin, target, htu), &quot;Url&quot;)
+    nonce = claims.text(&quot;nonce&quot;)
+    need(nonces is None or nonce is not None and nonce in nonces, &quot;Nonce&quot;)
+    need(iat, &quot;NoTime&quot;)
+    need(now &lt;= iat[0] + past, &quot;Old&quot;)
+    need(iat[0] &lt;= now + future, &quot;Early&quot;)
+    if token is not None:
+        need(claims.text(&quot;ath&quot;) == encode(hashlib.sha256(token.encode()).digest()), &quot;TokenHash&quot;)
+    need(jkt is NEW_KEY or jkt == encode(thumbprint), &quot;OtherKey&quot;)
+    return Proof(encode(thumbprint), hashlib.sha256(thumbprint + jti.encode()).hexdigest(), iat[0] + past)
+
+
+# What your server keeps.
+
+class Store:
+    &quot;&quot;&quot;The proofs that were used, for one process. Several processes need a store that they share.&quot;&quot;&quot;
+
+    def __init__(self, most=100_000, margin=60):
+        self.seen, self.most, self.margin, self.clean, self.lock = {}, most, margin, 0, threading.Lock()
+
+    def add(self, proof, now):
+        &quot;&quot;&quot;Look and insert in one step. Refuses a proof that was used.&quot;&quot;&quot;
+        with self.lock:
+            if now &gt;= self.clean:
+                self.clean = now + 10
+                self.seen = {replay: until for replay, until in self.seen.items() if now &lt;= until + self.margin}
+            need(proof.replay not in self.seen, &quot;Replay&quot;)
+            need(len(self.seen) &lt; self.most, &quot;Full&quot;)  # Never throw out an entry that still counts.
+            self.seen[proof.replay] = proof.until
+
+
+def good_nonces(secret, now, seconds=150):
+    &quot;&quot;&quot;The nonces that are good now. Hand out the first. secret: 32 random bytes of this server.&quot;&quot;&quot;
+    return [encode(hmac.new(secret, b&quot;dpop nonce %d&quot; % (now // seconds - back), hashlib.sha256).digest()) for back in (0, 1)]
+
+
+# A request to your API.
+
+def binding(claims):
+    &quot;&quot;&quot;The thumbprint that an access token is tied to, or None if it is tied to nothing.&quot;&quot;&quot;
+    if &quot;cnf&quot; not in claims:
+        return None
+    jkt = claims[&quot;cnf&quot;].get(&quot;jkt&quot;) if isinstance(claims[&quot;cnf&quot;], dict) else None
+    need(isinstance(jkt, str) and len(decode(jkt) or b&quot;&quot;) == 32, &quot;BadToken&quot;)
+    return jkt
+
+
+def protect(authorization, lines, method, origin, target, read_token, store, *, allow_bearer=False, **more):
+    &quot;&quot;&quot;The claims of the access token, if the request may pass.
+
+    authorization: the values of all Authorization headers. read_token: your function from a token to its claims, which
+    checks the token itself and gives None for a bad one. more: nonces, past, future and algs, as for check.
+    &quot;&quot;&quot;
+    need(authorization, &quot;NoToken&quot;)
+    need(len(authorization) == 1, &quot;TwoTokens&quot;)
+    found = re.fullmatch(r&quot;(dpop|bearer) +([A-Za-z0-9._~+/-]+=*)&quot;, authorization[0], re.IGNORECASE)
+    need(found, &quot;BadToken&quot;)
+    scheme, token = found[1].lower(), found[2]
+    claims = read_token(token)
+    need(claims is not None and claims.get(&quot;active&quot;, True) is True, &quot;BadToken&quot;)
+    jkt = binding(claims)
+    if scheme == &quot;bearer&quot;:
+        need(allow_bearer and jkt is None and str(claims.get(&quot;token_type&quot;, &quot;&quot;)).lower() != &quot;dpop&quot;, &quot;BadToken&quot;)
+        return claims
+    need(jkt is not None, &quot;BadToken&quot;)
+    now = int(time.time())
+    store.add(check(lines, method, origin, target, now, jkt, token, **more), now)
+    return claims
+
+
+def answer(reason):
+    &quot;&quot;&quot;The status and the error code for a refusal at your API.&quot;&quot;&quot;
+    return {
+        &quot;NoToken&quot;: (401, None),
+        &quot;TwoTokens&quot;: (400, &quot;invalid_request&quot;),
+        &quot;BadToken&quot;: (401, &quot;invalid_token&quot;),
+        &quot;OtherKey&quot;: (401, &quot;invalid_token&quot;),
+        &quot;Nonce&quot;: (401, &quot;use_dpop_nonce&quot;),
+        &quot;Full&quot;: (503, None),
+    }.get(reason, (401, &quot;invalid_dpop_proof&quot;))</code></pre>
+<p>Some things to know:</p>
+<ul>
+  <li><strong><code>protect</code> is the function for your API.</strong> It does all steps above, and returns the claims or raises <code>Refused</code>. <code>answer</code> gives the status and the error code for the reason. <code>check</code> is for the token endpoint.</li>
+  <li><strong><code>read_token</code> is yours.</strong> It checks the access token and returns its claims, or <code>None</code>. <a href="../check-a-json-web-token-with-proved-code/">Another guide</a> shows what belongs to that for a JSON Web Token.</li>
+  <li><strong>Give all values of a header as a list</strong>, and find out what your framework does with two. Some join them with a comma, and some keep only one and say nothing.</li>
+  <li><strong><code>Store</code> is for one process.</strong> For several, write a class with the same function <code>add</code> over a store that they share.</li>
+  <li><strong>If <code>origin</code> is wrong</strong>, for example with a slash at its end, every proof is refused with <code>Url</code>. Try one right proof when your program starts.</li>
+  <li><strong>Count the reasons in your logs</strong>, without the proofs and the tokens.</li>
+</ul>
+
+<h2>The same in Node.js</h2>
+<p>This needs Node.js 18.3 or newer and no packages. Save it as <code>dpop_check.mjs</code>:</p>
+<pre><code>// dpop_check.mjs: checks a DPoP proof (RFC 9449) on the server. Needs no packages.
+import { createHash, createHmac, createPublicKey, verify as verifySignature } from &quot;node:crypto&quot;;
+import { isIPv4, isIPv6 } from &quot;node:net&quot;;
+
+export const NEW_KEY = Symbol(&quot;new key&quot;); // For jkt: nothing is tied to a key yet, so every key is right.
+
+const P = 2n ** 255n - 19n;
+const ORDER_8 = 0x7a03ac9277fdc74ec6cc392cfa53202a0f67100d760b3cba4fd84d3d706a17c7n;
+const SMALL = [0n, 1n, P - 1n, ORDER_8, P - ORDER_8]; // Ed25519 keys with these numbers are weak: everybody can sign for them.
+const LABEL = &quot;[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?&quot;;
+const SITE = new RegExp(`^(https?)://(\\[[0-9a-f:.]+\\]|${LABEL}(?:\\.${LABEL})*)(?::([1-9][0-9]{0,4}))?$`);
+const IP_LIKE = /^(?:.*\.)?(?:[0-9]+|0x[0-9a-f]*)$/;
+
+// The message is the reason.
+export class Refused extends Error {}
+
+function need(good, reason) {
+  if (!good) throw new Refused(reason);
+}
+
+// Base64url and JSON, read strictly.
+
+// The bytes, or null if this is not exactly the base64url text of them.
+function decode(text) {
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) return null;
+  const data = Buffer.from(text, &quot;base64url&quot;);
+  return data.toString(&quot;base64url&quot;) === text ? data : null;
+}
+
+// The names and the JSON texts of the members of an object, or null. JSON.parse would hide a name that is there twice.
+function readObject(data) {
+  let text;
+  try {
+    text = new TextDecoder(&quot;utf-8&quot;, { fatal: true, ignoreBOM: true }).decode(data);
+    const value = JSON.parse(text);
+    if (value === null || typeof value !== &quot;object&quot; || Array.isArray(value)) return null;
+  } catch {
+    return null;
+  }
+  const members = [];
+  let [depth, name, start] = [0, null, 0];
+  for (const { 0: token, index } of text.matchAll(/&quot;(?:[^&quot;\\]|\\.)*&quot;|[[\]{}:,]/g)) {
+    if (depth === 1 &amp;&amp; name === null &amp;&amp; token[0] === &#x27;&quot;&#x27;) name = JSON.parse(token);
+    else if (depth === 1 &amp;&amp; token === &quot;:&quot;) start = index + 1;
+    else if (depth === 1 &amp;&amp; name !== null &amp;&amp; /[,}]/.test(token[0])) {
+      members.push([name, text.slice(start, index).trim()]);
+      name = null;
+    }
+    if (token === &quot;{&quot; || token === &quot;[&quot;) depth += 1;
+    if (token === &quot;}&quot; || token === &quot;]&quot;) depth -= 1;
+    if (depth &gt; 128) return null;
+  }
+  return members;
+}
+
+const all = (members, name) =&gt; members.filter(([key]) =&gt; key === name).map(([, value]) =&gt; value);
+const isText = (value) =&gt; typeof value === &quot;string&quot; &amp;&amp; !/\p{Surrogate}/u.test(value);
+
+// The string of this name, or undefined if it is missing, there twice, or no text.
+function textOf(members, name) {
+  const found = all(members, name);
+  const value = found.length === 1 ? JSON.parse(found[0]) : undefined;
+  return isText(value) ? value : undefined;
+}
+
+// The URL.
+
+// Scheme, host and port of an origin as one text, or null.
+function site(text) {
+  const found = SITE.exec(text.toLowerCase());
+  if (!found) return null;
+  let [, scheme, host, port = scheme === &quot;https&quot; ? &quot;443&quot; : &quot;80&quot;] = found;
+  if (host[0] === &quot;[&quot;) {
+    if (!isIPv6(host.slice(1, -1))) return null;
+    host = new URL(`http://${host}`).hostname; // One text for each address.
+  } else if (IP_LIKE.test(host) &amp;&amp; !isIPv4(host)) return null;
+  return Number(port) &lt;= 65535 &amp;&amp; host.length &lt;= 253 ? `${scheme} ${host} ${port}` : null;
+}
+
+// The characters of a path. %74 is t, %2f is %2F, and an escaped slash stays escaped.
+function pathUnits(path) {
+  const units = (path || &quot;/&quot;).match(/%[0-9A-Fa-f]{2}|[^]/g).map((unit) =&gt; {
+    if (unit.length &lt; 3) return unit;
+    const char = String.fromCharCode(parseInt(unit.slice(1), 16));
+    return /[A-Za-z0-9._~-]/.test(char) ? char : unit.toUpperCase();
+  });
+  return JSON.stringify(units);
+}
+
+// Whether htu is the URL of the request. Queries and fragments do not count.
+function sameUrl(origin, target, htu) {
+  const text = Buffer.from(htu).toString(&quot;latin1&quot;).split(/[?#]/)[0]; // Node gives target in Latin-1 too.
+  const parts = /^([^/]*\/\/[^/]*)(\/.*)?$/s.exec(text);
+  const here = site(origin);
+  return Boolean(parts &amp;&amp; here) &amp;&amp; site(parts[1]) === here &amp;&amp; pathUnits(parts[2]) === pathUnits(target.split(/[?#]/)[0]);
+}
+
+// The key and the signature.
+
+// The key, and its thumbprint.
+function readKey(text, alg) {
+  const jwk = readObject(Buffer.from(text));
+  need(jwk &amp;&amp; !all(jwk, &quot;d&quot;).length, &quot;BadKey&quot;); // d is the private part.
+  const [kty, crv, names] = { ES256: [&quot;EC&quot;, &quot;P-256&quot;, [&quot;x&quot;, &quot;y&quot;]], EdDSA: [&quot;OKP&quot;, &quot;Ed25519&quot;, [&quot;x&quot;]] }[alg];
+  need(textOf(jwk, &quot;kty&quot;) === kty &amp;&amp; textOf(jwk, &quot;crv&quot;) === crv, &quot;BadKey&quot;);
+  need(!all(jwk, &quot;use&quot;).length || textOf(jwk, &quot;use&quot;) === &quot;sig&quot;, &quot;BadKey&quot;);
+  need(!all(jwk, &quot;alg&quot;).length || [alg, crv].includes(textOf(jwk, &quot;alg&quot;)), &quot;BadKey&quot;);
+  if (all(jwk, &quot;key_ops&quot;).length) {
+    const ops = all(jwk, &quot;key_ops&quot;).map((value) =&gt; JSON.parse(value));
+    need(ops.length === 1 &amp;&amp; Array.isArray(ops[0]) &amp;&amp; ops[0].includes(&quot;verify&quot;), &quot;BadKey&quot;);
+  }
+  need(names.every((name) =&gt; decode(textOf(jwk, name) ?? &quot;&quot;)?.length === 32), &quot;BadKey&quot;);
+  const members = { crv, kty, ...Object.fromEntries(names.map((name) =&gt; [name, textOf(jwk, name)])) };
+  if (alg === &quot;EdDSA&quot;) {
+    const y = BigInt(`0x${decode(members.x).reverse().toString(&quot;hex&quot;)}`) % 2n ** 255n;
+    need(y &lt; P &amp;&amp; !SMALL.includes(y), &quot;WeakKey&quot;);
+  }
+  try {
+    const key = createPublicKey({ key: members, format: &quot;jwk&quot; }); // Only the members that are in the thumbprint.
+    return { key, thumbprint: createHash(&quot;sha256&quot;).update(JSON.stringify(members)).digest() };
+  } catch {
+    throw new Refused(&quot;BadKey&quot;);
+  }
+}
+
+// Whether typ or cty names this type. The case and &quot;application/&quot; in front do not count.
+const isType = (value, name) =&gt; isText(value) &amp;&amp; [name, `application/${name}`].includes(value.toLowerCase());
+
+function readHeader(text, algs) {
+  const data = decode(text);
+  need(data &amp;&amp; data.length &lt;= 1024, &quot;Malformed&quot;);
+  const header = readObject(data);
+  need(header, &quot;Header&quot;);
+  const alg = textOf(header, &quot;alg&quot;);
+  need([&quot;ES256&quot;, &quot;EdDSA&quot;].includes(alg) &amp;&amp; algs.includes(alg), &quot;Algorithm&quot;);
+  need(all(header, &quot;jwk&quot;).length === 1, &quot;NoKey&quot;);
+  return { header, alg, ...readKey(all(header, &quot;jwk&quot;)[0], alg) };
+}
+
+// The claims, after the rules that hold for every JSON Web Token.
+function readClaims(header, payload, now, future) {
+  const names = header.map(([name]) =&gt; name);
+  need(new Set(names).size === names.length &amp;&amp; names.every(isText), &quot;Jwt&quot;);
+  need((all(header, &quot;kid&quot;)[0] ?? &#x27;&quot;&#x27;)[0] === &#x27;&quot;&#x27; &amp;&amp; !names.includes(&quot;crit&quot;), &quot;Jwt&quot;);
+  need(isType(textOf(header, &quot;typ&quot;), &quot;dpop+jwt&quot;) &amp;&amp; !isType(textOf(header, &quot;cty&quot;), &quot;jwt&quot;), &quot;Jwt&quot;);
+  const claims = payload.length &lt;= 4096 ? readObject(payload) : null;
+  need(claims &amp;&amp; !all(claims, &quot;aud&quot;).length, &quot;Jwt&quot;);
+  for (const name of [&quot;iss&quot;, &quot;sub&quot;, &quot;jti&quot;]) {
+    need(all(claims, name).length &lt;= 1 &amp;&amp; all(claims, name).every((value) =&gt; value[0] === &#x27;&quot;&#x27;), &quot;Jwt&quot;);
+  }
+  for (const name of [&quot;exp&quot;, &quot;nbf&quot;, &quot;iat&quot;]) { // Whole numbers, and 1.0 is none.
+    const values = all(claims, name);
+    need(values.length &lt;= 1 &amp;&amp; values.every((value) =&gt; /^(0|[1-9][0-9]*)$/.test(value) &amp;&amp; BigInt(value) &lt; 2n ** 64n), &quot;Jwt&quot;);
+  }
+  need(all(claims, &quot;exp&quot;).every((value) =&gt; now &lt; Number(value) + future), &quot;Jwt&quot;);
+  need(all(claims, &quot;nbf&quot;).every((value) =&gt; Number(value) &lt;= now + future), &quot;Jwt&quot;);
+  return claims;
+}
+
+// All checks of RFC 9449, 4.3. Returns the thumbprint of the key, what to remember, and the last second in which the proof passes.
+//
+// lines: the values of all DPoP headers. origin: from your configuration. target: the path as the client sent it.
+// jkt: the thumbprint that the access token, refresh token or code is tied to, or NEW_KEY.
+// token: the access token, if the request has one. nonces: those that are good now, or undefined if you use none.
+export function check({ lines, method, origin, target, now, jkt, token, past = 300, future = 60, algs = [&quot;ES256&quot;, &quot;EdDSA&quot;], nonces }) {
+  if ((token !== undefined &amp;&amp; jkt === NEW_KEY) || (nonces !== undefined &amp;&amp; !Array.isArray(nonces))) {
+    throw new TypeError(&quot;An access token needs the thumbprint that it is tied to, and nonces is a list.&quot;);
+  }
+  need(lines?.length, &quot;Missing&quot;);
+  need(lines.length === 1, &quot;Repeated&quot;);
+  const parts = lines[0].split(&quot;.&quot;);
+  need(parts.length &gt; 1, &quot;Malformed&quot;);
+  const { header, alg, key, thumbprint } = readHeader(parts[0], algs);
+  const [payload, signature] = parts.length === 3 ? [decode(parts[1]), decode(parts[2])] : [];
+  need(payload &amp;&amp; signature?.length === 64, &quot;Jwt&quot;);
+  const options = alg === &quot;ES256&quot; ? { key, dsaEncoding: &quot;ieee-p1363&quot; } : key;
+  need(verifySignature(alg === &quot;ES256&quot; ? &quot;sha256&quot; : null, Buffer.from(`${parts[0]}.${parts[1]}`), options, signature), &quot;Jwt&quot;);
+  const claims = readClaims(header, payload, now, future);
+
+  const [jti, htm, htu, nonce, ath] = [&quot;jti&quot;, &quot;htm&quot;, &quot;htu&quot;, &quot;nonce&quot;, &quot;ath&quot;].map((name) =&gt; textOf(claims, name));
+  const iat = Number(all(claims, &quot;iat&quot;)[0]);
+  need(jti !== undefined, &quot;Jti&quot;);
+  need(htm === method, &quot;Method&quot;);
+  need(htu !== undefined &amp;&amp; sameUrl(origin, target, htu), &quot;Url&quot;);
+  need(nonces === undefined || (nonce !== undefined &amp;&amp; nonces.includes(nonce)), &quot;Nonce&quot;);
+  need(!Number.isNaN(iat), &quot;NoTime&quot;);
+  need(now &lt;= iat + past, &quot;Old&quot;);
+  need(iat &lt;= now + future, &quot;Early&quot;);
+  if (token !== undefined) need(ath === createHash(&quot;sha256&quot;).update(token).digest(&quot;base64url&quot;), &quot;TokenHash&quot;);
+  need(jkt === NEW_KEY || jkt === thumbprint.toString(&quot;base64url&quot;), &quot;OtherKey&quot;);
+  const replay = createHash(&quot;sha256&quot;).update(thumbprint).update(jti).digest(&quot;hex&quot;);
+  return { jkt: thumbprint.toString(&quot;base64url&quot;), replay, until: iat + past };
+}
+
+// What your server keeps.
+
+// The proofs that were used, for one process. Several processes need a store that they share.
+export class Store {
+  constructor(most = 100_000, margin = 60) {
+    Object.assign(this, { seen: new Map(), most, margin, clean: 0 });
+  }
+
+  // Look and insert in one step, without an await between. Refuses a proof that was used.
+  add({ replay, until }, now) {
+    if (now &gt;= this.clean) {
+      this.clean = now + 10;
+      for (const [key, last] of this.seen) if (now &gt; last + this.margin) this.seen.delete(key);
+    }
+    need(!this.seen.has(replay), &quot;Replay&quot;);
+    need(this.seen.size &lt; this.most, &quot;Full&quot;); // Never throw out an entry that still counts.
+    this.seen.set(replay, until);
+  }
+}
+
+// The nonces that are good now. Hand out the first. secret: 32 random bytes of this server.
+export function goodNonces(secret, now, seconds = 150) {
+  return [0, 1].map((back) =&gt; createHmac(&quot;sha256&quot;, secret).update(`dpop nonce ${Math.floor(now / seconds) - back}`).digest(&quot;base64url&quot;));
+}
+
+// A request to your API.
+
+// The thumbprint that an access token is tied to, or null if it is tied to nothing.
+export function binding(claims) {
+  if (!Object.hasOwn(claims, &quot;cnf&quot;)) return null;
+  const jkt = claims.cnf?.jkt;
+  need(typeof jkt === &quot;string&quot; &amp;&amp; decode(jkt)?.length === 32, &quot;BadToken&quot;);
+  return jkt;
+}
+
+// The claims of the access token, if the request may pass.
+//
+// authorization: the values of all Authorization headers. readToken: your function from a token to its claims, which checks
+// the token itself and gives null for a bad one. more: nonces, past, future and algs, as for check.
+export async function protect({ authorization, lines, method, origin, target, readToken, store, allowBearer = false, ...more }) {
+  need(authorization?.length, &quot;NoToken&quot;);
+  need(authorization.length === 1, &quot;TwoTokens&quot;);
+  const found = /^(dpop|bearer) +([A-Za-z0-9._~+/-]+=*)$/i.exec(authorization[0]);
+  need(found, &quot;BadToken&quot;);
+  const [scheme, token] = [found[1].toLowerCase(), found[2]];
+  const claims = await readToken(token);
+  need(claims &amp;&amp; (claims.active ?? true) === true, &quot;BadToken&quot;);
+  const jkt = binding(claims);
+  if (scheme === &quot;bearer&quot;) {
+    need(allowBearer &amp;&amp; jkt === null &amp;&amp; String(claims.token_type ?? &quot;&quot;).toLowerCase() !== &quot;dpop&quot;, &quot;BadToken&quot;);
+    return claims;
+  }
+  need(jkt !== null, &quot;BadToken&quot;);
+  const now = Math.floor(Date.now() / 1000);
+  await store.add(check({ ...more, lines, method, origin, target, now, jkt, token }), now);
+  return claims;
+}
+
+// The status and the error code for a refusal at your API.
+export function answer(reason) {
+  return {
+    NoToken: [401, null],
+    TwoTokens: [400, &quot;invalid_request&quot;],
+    BadToken: [401, &quot;invalid_token&quot;],
+    OtherKey: [401, &quot;invalid_token&quot;],
+    Nonce: [401, &quot;use_dpop_nonce&quot;],
+    Full: [503, null],
+  }[reason] ?? [401, &quot;invalid_dpop_proof&quot;];
+}</code></pre>
+<p>In Node.js, <code>request.headers</code> keeps the first of two <code>Authorization</code> headers and <a href="https://nodejs.org/api/http.html#messageheaders">drops the other one</a>. Use <code>request.headersDistinct</code>, as the small server below does.</p>
+
+<h2>What do I answer?</h2>
+<p>At your API, answer with status 401 and the header <code>WWW-Authenticate: DPoP error="...", algs="ES256 EdDSA"</code> (<a href="https://www.rfc-editor.org/rfc/rfc9449#section-7.1">7.1</a>). At the token endpoint, answer with status 400 and <code>{"error": "..."}</code>.</p>
+<ul>
+  <li><strong><code>invalid_dpop_proof</code>:</strong> the proof is wrong. The RFC has no code for a proof that was used before. We take this one.</li>
+  <li><strong><code>invalid_token</code>:</strong> the token is wrong, or it is tied to another key. At the token endpoint the RFC names no code for another key, and we suggest <code>invalid_grant</code>.</li>
+  <li><strong><code>use_dpop_nonce</code>:</strong> together with one <code>DPoP-Nonce</code> header. Nobody should cache such an answer.</li>
+  <li><strong>No error code</strong> if the request had no token at all.</li>
+</ul>
+<p>For clients in a browser, name <code>WWW-Authenticate</code> and <code>DPoP-Nonce</code> in <code>Access-Control-Expose-Headers</code>, or they never see them.</p>
+
+<h2>What is different at the token endpoint?</h2>
+<p>There the client gets its tokens, and the proof has no <code>ath</code>. Call <code>check</code> without <code>token</code>, and then <code>add</code> of your store. What you give for <code>jkt</code> decides everything:</p>
+<pre><code>proof = check(lines, &quot;POST&quot;, ORIGIN, &quot;/token&quot;, now, jkt)  # jkt: NEW_KEY, or the thumbprint that you stored.
+STORE.add(proof, now)
+# Now use up the code or the refresh token, and make an access token with {&quot;cnf&quot;: {&quot;jkt&quot;: proof.jkt}}.</code></pre>
+<ul>
+  <li><strong><code>NEW_KEY</code> only if nothing is tied to a key yet.</strong> Else a thief of the refresh token signs with a key of their own and gets a good access token. If you look a thumbprint up and find nothing, the functions refuse <code>None</code> and <code>undefined</code>, and that is right.</li>
+  <li><strong>A request without a <code>DPoP</code> header is no way around this.</strong> Refuse it if the code or the refresh token is tied to a key, or if the client is registered with <code>dpop_bound_access_tokens</code>.</li>
+  <li><strong>Tie the refresh token of a public client to the key too.</strong> This is <a href="https://www.rfc-editor.org/rfc/rfc9449#section-5">a must</a>. A client with a secret has to log in with each refresh token anyway, and its refresh tokens are not tied.</li>
+  <li><strong>Answer with <code>"token_type": "DPoP"</code></strong>, and say in your metadata what you take: <code>"dpop_signing_alg_values_supported": ["ES256", "EdDSA"]</code>.</li>
+  <li><strong><code>dpop_jkt</code></strong> in the authorization request ties the code to a key. Store it with the code and give it as <code>jkt</code>. With pushed requests (PAR), the client can send a <code>DPoP</code> header instead. Check that proof and store its thumbprint. If a request has both and they differ, refuse it (<a href="https://www.rfc-editor.org/rfc/rfc9449#section-10.1">10.1</a>).</li>
+  <li><strong>Check the proof before you use up the code.</strong> A client that gets <code>use_dpop_nonce</code> comes again with the same code.</li>
+</ul>
+<p><a href="../check-oauth-redirect-uris-and-pkce/">Another guide</a> has the other checks of this endpoint.</p>
+
+<h2>A small server to try it</h2>
+<p>This server gives a token to everybody who asks, so use it only for tests. It listens only on your own computer. Save it as <code>right_server.py</code> beside <code>dpop_check.py</code>:</p>
+<pre><code>&quot;&quot;&quot;right_server.py PORT [nonces]: a small API that checks DPoP proofs. Only for tests: everybody gets a token.&quot;&quot;&quot;
+import json
+import secrets
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from dpop_check import NEW_KEY, Refused, Store, answer, check, good_nonces, protect
+
+PORT = int(sys.argv[1])
+ORIGIN = f&quot;http://127.0.0.1:{PORT}&quot;  # What clients write. Never take it from the request.
+SECRET = secrets.token_bytes(32) if &quot;nonces&quot; in sys.argv else None
+STORE, TOKENS = Store(), {}
+
+
+def read_token(token):
+    &quot;&quot;&quot;The claims of a good token, or None. With a JWT, check the signature, exp, iss and aud here.&quot;&quot;&quot;
+    claims = TOKENS.get(token)
+    return claims if claims and time.time() &lt; claims[&quot;exp&quot;] else None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get(&quot;Content-Length&quot;) or 0))
+        now = int(time.time())
+        nonces = good_nonces(SECRET, now) if SECRET else None
+        proofs, tokens = self.headers.get_all(&quot;DPoP&quot;, []), self.headers.get_all(&quot;Authorization&quot;, [])
+        headers = {&quot;Cache-Control&quot;: &quot;no-store&quot;, **({&quot;DPoP-Nonce&quot;: nonces[0]} if nonces else {})}
+        at_token = self.path == &quot;/token&quot;
+        try:
+            if &quot;#&quot; in self.path:
+                return self.reply(400, {}, headers)
+            if at_token:  # No login here. With a refresh token, give the stored thumbprint and not NEW_KEY.
+                proof = check(proofs, self.command, ORIGIN, self.path, now, NEW_KEY, nonces=nonces)
+                STORE.add(proof, now)
+                token = secrets.token_urlsafe(32)
+                TOKENS[token] = {&quot;sub&quot;: &quot;test&quot;, &quot;exp&quot;: now + 600, &quot;cnf&quot;: {&quot;jkt&quot;: proof.jkt}}
+                return self.reply(200, {&quot;access_token&quot;: token, &quot;token_type&quot;: &quot;DPoP&quot;, &quot;expires_in&quot;: 600}, headers)
+            claims = protect(tokens, proofs, self.command, ORIGIN, self.path, read_token, STORE, nonces=nonces)
+            self.reply(200, {&quot;hello&quot;: claims[&quot;sub&quot;]}, headers)
+        except Refused as why:
+            print(&quot;refused:&quot;, why, flush=True)
+            status, error = answer(str(why))
+            if at_token:
+                return self.reply(503 if status == 503 else 400, {&quot;error&quot;: error}, headers)
+            if status != 503:
+                headers[&quot;WWW-Authenticate&quot;] = &quot;DPoP &quot; + (f&#x27;error=&quot;{error}&quot;, &#x27; if error else &quot;&quot;) + &#x27;algs=&quot;ES256 EdDSA&quot;&#x27;
+            self.reply(status, {&quot;error&quot;: error}, headers)
+
+    do_POST = do_GET
+
+    def reply(self, status, value, headers):
+        body = json.dumps(value).encode()
+        self.send_response(status)
+        for name, text in {**headers, &quot;Content-Type&quot;: &quot;application/json&quot;, &quot;Content-Length&quot;: str(len(body))}.items():
+            self.send_header(name, text)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+if __name__ == &quot;__main__&quot;:
+    print(&quot;listening on&quot;, ORIGIN, flush=True)
+    ThreadingHTTPServer((&quot;127.0.0.1&quot;, PORT), Handler).serve_forever()</code></pre>
+<p>And the same for Node.js, <code>right_server.mjs</code>:</p>
+<pre><code>// right_server.mjs PORT [nonces]: the same small API. Only for tests: everybody gets a token.
+import { randomBytes } from &quot;node:crypto&quot;;
+import { createServer } from &quot;node:http&quot;;
+import { NEW_KEY, Refused, Store, answer, check, goodNonces, protect } from &quot;./dpop_check.mjs&quot;;
+
+const port = Number(process.argv[2]);
+const origin = `http://127.0.0.1:${port}`; // What clients write. Never take it from the request.
+const secret = process.argv.includes(&quot;nonces&quot;) ? randomBytes(32) : null;
+const store = new Store();
+const tokens = new Map();
+
+// The claims of a good token, or null. With a JWT, check the signature, exp, iss and aud here.
+function readToken(token) {
+  const claims = tokens.get(token);
+  return claims &amp;&amp; Date.now() / 1000 &lt; claims.exp ? claims : null;
+}
+
+const server = createServer(async (request, response) =&gt; {
+  const now = Math.floor(Date.now() / 1000);
+  const nonces = secret ? goodNonces(secret, now) : undefined;
+  // request.headers joins two DPoP headers and hides a second Authorization header. headersDistinct does not.
+  const { dpop: lines, authorization } = request.headersDistinct;
+  const { method, url: target } = request;
+  const headers = { &quot;Content-Type&quot;: &quot;application/json&quot;, &quot;Cache-Control&quot;: &quot;no-store&quot;, ...(nonces &amp;&amp; { &quot;DPoP-Nonce&quot;: nonces[0] }) };
+  const reply = (status, value) =&gt; response.writeHead(status, headers).end(JSON.stringify(value));
+  try {
+    if (target.includes(&quot;#&quot;)) return reply(400, {});
+    if (target === &quot;/token&quot;) { // No login here. With a refresh token, give the stored thumbprint and not NEW_KEY.
+      const proof = check({ lines, method, origin, target, now, jkt: NEW_KEY, nonces });
+      store.add(proof, now);
+      const token = randomBytes(32).toString(&quot;base64url&quot;);
+      tokens.set(token, { sub: &quot;test&quot;, exp: now + 600, cnf: { jkt: proof.jkt } });
+      return reply(200, { access_token: token, token_type: &quot;DPoP&quot;, expires_in: 600 });
+    }
+    const claims = await protect({ authorization, lines, method, origin, target, readToken, store, nonces });
+    reply(200, { hello: claims.sub });
+  } catch (why) {
+    console.log(&quot;refused:&quot;, why.message);
+    if (!(why instanceof Refused)) return reply(500, {});
+    const [status, error] = answer(why.message);
+    if (target === &quot;/token&quot;) return reply(status === 503 ? 503 : 400, { error });
+    if (status !== 503) headers[&quot;WWW-Authenticate&quot;] = `DPoP ${error ? `error=&quot;${error}&quot;, ` : &quot;&quot;}algs=&quot;ES256 EdDSA&quot;`;
+    reply(status, { error });
+  }
+});
+server.listen(port, &quot;127.0.0.1&quot;, () =&gt; console.log(&quot;listening on&quot;, origin));</code></pre>
+
+<h2>Test your own server</h2>
+<p>This program is a client. It sends right proofs, and wrong ones with one mistake each, and says whether your server answered well. It sends only to your own computer. Save it as <code>try_dpop.py</code>:</p>
+<pre><code>&quot;&quot;&quot;try_dpop.py: sends right and wrong DPoP proofs to a server on this computer. Needs the package cryptography.
+
+key [ed25519]        makes key.pem, a key for tests
+proof METHOD URL     prints a proof, to get an access token with. Put a nonce in the variable NONCE if the server wants one
+test METHOD URL      tests. Put the access token in the variable TOKEN
+&quot;&quot;&quot;
+import argparse
+import base64
+import hashlib
+import hmac
+import http.client
+import json
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+from urllib.parse import urlsplit
+
+from cryptography.hazmat.primitives import hashes, serialization as form
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, utils
+
+
+def encode(data):
+    return base64.urlsafe_b64encode(data).rstrip(b&quot;=&quot;).decode()
+
+
+def dump(value):
+    return json.dumps(value, separators=(&quot;,&quot;, &quot;:&quot;), sort_keys=True).encode()
+
+
+class Key:
+    def __init__(self, private):
+        self.private, public = private, private.public_key()
+        if isinstance(private, ed25519.Ed25519PrivateKey):
+            raw = form.Encoding.Raw
+            self.alg = &quot;EdDSA&quot;
+            self.jwk = {&quot;kty&quot;: &quot;OKP&quot;, &quot;crv&quot;: &quot;Ed25519&quot;, &quot;x&quot;: encode(public.public_bytes(raw, form.PublicFormat.Raw))}
+            self.d = encode(private.private_bytes(raw, form.PrivateFormat.Raw, form.NoEncryption()))
+        else:
+            numbers = public.public_numbers()
+            x, y = (encode(number.to_bytes(32, &quot;big&quot;)) for number in (numbers.x, numbers.y))
+            self.alg, self.jwk = &quot;ES256&quot;, {&quot;kty&quot;: &quot;EC&quot;, &quot;crv&quot;: &quot;P-256&quot;, &quot;x&quot;: x, &quot;y&quot;: y}
+            self.d = encode(private.private_numbers().private_value.to_bytes(32, &quot;big&quot;))
+        self.jkt = encode(hashlib.sha256(dump(self.jwk)).digest())
+
+    def sign(self, text):
+        if self.alg == &quot;EdDSA&quot;:
+            return self.private.sign(text)
+        r, s = utils.decode_dss_signature(self.private.sign(text, ec.ECDSA(hashes.SHA256())))
+        return r.to_bytes(32, &quot;big&quot;) + s.to_bytes(32, &quot;big&quot;)
+
+    def another(self):
+        new = ed25519.Ed25519PrivateKey.generate() if self.alg == &quot;EdDSA&quot; else ec.generate_private_key(ec.SECP256R1())
+        return Key(new)
+
+
+def jwt(key, claims, sign=None, **header):
+    text = encode(dump({&quot;typ&quot;: &quot;dpop+jwt&quot;, &quot;alg&quot;: key.alg, &quot;jwk&quot;: key.jwk, **header})) + &quot;.&quot; + encode(dump(claims))
+    return text + &quot;.&quot; + encode((sign or key.sign)(text.encode()))
+
+
+def proof_claims(method, url, **more):
+    return {&quot;jti&quot;: secrets.token_urlsafe(16), &quot;htm&quot;: method, &quot;htu&quot;: re.split(&quot;[?#]&quot;, url)[0], &quot;iat&quot;: int(time.time()), **more}
+
+
+class Tester:
+    def __init__(self, key, options):
+        self.key, self.method, self.token, self.body = key, options.method, os.environ.get(&quot;TOKEN&quot;, &quot;&quot;), options.body
+        self.past, self.nonce, self.wrong = options.past, None, 0
+        self.to = urlsplit(options.url)
+        if self.to.hostname not in (&quot;127.0.0.1&quot;, &quot;localhost&quot;, &quot;::1&quot;):
+            sys.exit(&quot;This program sends only to your own computer.&quot;)
+        self.target = (self.to.path or &quot;/&quot;) + (&quot;?&quot; + self.to.query if self.to.query else &quot;&quot;)
+        self.public = (options.origin or f&quot;{self.to.scheme}://{self.to.netloc}&quot;) + self.target
+
+    def proof(self, key=None, leave=(), sign=None, header={}, **claims):
+        ath = encode(hashlib.sha256(self.token.encode()).digest())
+        nonce = {&quot;nonce&quot;: self.nonce} if self.nonce else {}
+        claims = {**proof_claims(self.method, self.public, ath=ath, **nonce), **claims}
+        return jwt(key or self.key, {name: value for name, value in claims.items() if name not in leave}, sign, **header)
+
+    def send(self, proofs, authorization=None, **extra):
+        &quot;&quot;&quot;One request. Returns the status and the error code, and keeps a new nonce.&quot;&quot;&quot;
+        kind = http.client.HTTPSConnection if self.to.scheme == &quot;https&quot; else http.client.HTTPConnection
+        line = kind(self.to.hostname, self.to.port, timeout=20)
+        try:
+            line.putrequest(self.method, self.target, skip_host=&quot;Host&quot; in extra)
+            headers = [(&quot;Authorization&quot;, value) for value in authorization or [f&quot;DPoP {self.token}&quot;]]
+            headers += [(&quot;DPoP&quot;, value) for value in proofs] + [(name.replace(&quot;_&quot;, &quot;-&quot;), value) for name, value in extra.items()]
+            if self.body is not None:
+                headers += [(&quot;Content-Type&quot;, &quot;application/json&quot;), (&quot;Accept&quot;, &quot;application/json, text/event-stream&quot;)]
+            body = (self.body or &quot;&quot;).encode()
+            for name, value in headers + [(&quot;Content-Length&quot;, str(len(body)))]:
+                line.putheader(name, value)
+            line.endheaders(body)
+            reply = line.getresponse()
+            self.nonce = reply.headers.get(&quot;DPoP-Nonce&quot;) or self.nonce
+            found = re.search(r&#x27;error=&quot;([^&quot;]*)&quot;&#x27;, &quot;, &quot;.join(reply.headers.get_all(&quot;WWW-Authenticate&quot;, [])))
+            return reply.status, found[1] if found else &quot;&quot;
+        except (OSError, http.client.HTTPException) as why:
+            return 0, repr(why)
+        finally:
+            line.close()
+
+    def ask(self, make):
+        &quot;&quot;&quot;Send what make returns. If only the nonce was old, make it again, as every client does.&quot;&quot;&quot;
+        result = self.send(**make())
+        return self.send(**make()) if result[1] == &quot;use_dpop_nonce&quot; else result
+
+    def tell(self, good, result, title, word=&quot;WRONG&quot;):
+        self.wrong += not good and word == &quot;WRONG&quot;
+        print(f&quot;{&#x27;ok&#x27; if good else word:5} {result[0]:3} {result[1]:20} {title}&quot;, flush=True)
+
+    def passes(self, title, word=&quot;WRONG&quot;, **claims):
+        result = self.ask(lambda: dict(proofs=[self.proof(**claims)]))
+        self.tell(200 &lt;= result[0] &lt;= 299, result, title, word)
+
+    def refused(self, title, make, allowed=(400, 401)):
+        result = self.ask(make)
+        self.tell(result[0] in allowed, result, title)
+
+    def run(self):
+        self.ask(lambda: dict(proofs=[self.proof()]))  # To get a nonce.
+        result = self.send([self.proof()])
+        if not 200 &lt;= result[0] &lt;= 299:
+            sys.exit(f&quot;The right request was refused: {result}. Is the token tied to key.pem? Is the public origin right?&quot;)
+        now, token = int(time.time()), self.token
+        scheme, _, path = self.public.partition(&quot;://&quot;)
+        host, slash, path = path.partition(&quot;/&quot;)
+        evil = f&quot;{scheme}://evil.example/{path}&quot;
+
+        print(&quot;These have to pass:&quot;)
+        self.passes(&quot;a right proof&quot;)
+        self.passes(&quot;the scheme and the host of htu in capitals&quot;, &quot;note&quot;, htu=f&quot;{scheme}://{host}&quot;.upper() + re.split(&quot;[?#]&quot;, slash + path)[0])
+        self.passes(&quot;a clock that is 50 seconds ahead&quot;, &quot;note&quot;, iat=now + 50)
+
+        print(&quot;These have to be refused:&quot;)
+        wrong = lambda **change: lambda: dict(proofs=[self.proof(**change)])
+        self.refused(&quot;no proof&quot;, lambda: dict(proofs=[]))
+        self.refused(&quot;the token as Bearer, without a proof&quot;, lambda: dict(proofs=[], authorization=[f&quot;Bearer {token}&quot;]))
+        self.refused(&quot;the token as Bearer, with a right proof&quot;, lambda: dict(proofs=[self.proof()], authorization=[f&quot;Bearer {token}&quot;]))
+        self.refused(&quot;two Authorization headers, DPoP first&quot;, lambda: dict(proofs=[self.proof()], authorization=[f&quot;DPoP {token}&quot;, f&quot;Bearer {token}&quot;]))
+        self.refused(&quot;two Authorization headers, DPoP last&quot;, lambda: dict(proofs=[self.proof()], authorization=[f&quot;Bearer {token}&quot;, f&quot;DPoP {token}&quot;]))
+        self.refused(&quot;two DPoP headers, both right&quot;, lambda: dict(proofs=[self.proof(), self.proof()]))
+        self.refused(&quot;two proofs in one header&quot;, lambda: dict(proofs=[self.proof() + &quot;, &quot; + self.proof()]))
+        thief = self.key.another()
+        self.refused(&quot;a stolen token with a proof of the thief&quot;, wrong(key=thief))
+        self.refused(&quot;your public key, signed by the thief&quot;, wrong(sign=thief.sign))
+        self.refused(&quot;your public key with the private part of the thief&quot;, wrong(sign=thief.sign, header={&quot;jwk&quot;: {**self.key.jwk, &quot;d&quot;: thief.d}}))
+        self.refused(&quot;the private part in the jwk&quot;, wrong(header={&quot;jwk&quot;: {**self.key.jwk, &quot;d&quot;: self.key.d}}))
+        self.refused(&quot;no jwk&quot;, wrong(header={&quot;jwk&quot;: None}))
+        self.refused(&quot;alg none&quot;, wrong(header={&quot;alg&quot;: &quot;none&quot;}, sign=lambda text: b&quot;&quot;))
+        hs256 = lambda text: hmac.new(dump(self.key.jwk), text, hashlib.sha256).digest()
+        self.refused(&quot;alg HS256 with the public key as the secret&quot;, wrong(header={&quot;alg&quot;: &quot;HS256&quot;}, sign=hs256))
+        self.refused(&quot;typ JWT&quot;, wrong(header={&quot;typ&quot;: &quot;JWT&quot;}))
+        self.refused(&quot;another method in htm&quot;, wrong(htm=&quot;DELETE&quot;))
+        self.refused(&quot;another path in htu&quot;, wrong(htu=re.split(&quot;[?#]&quot;, self.public)[0] + &quot;x&quot;))
+        self.refused(&quot;another host in htu&quot;, wrong(htu=evil))
+        elsewhere = (400, 401, 403, 404, 421)
+        self.refused(&quot;another host in htu and in Host&quot;, lambda: dict(proofs=[self.proof(htu=evil)], Host=&quot;evil.example&quot;), elsewhere)
+        forwarded = dict(X_Forwarded_Host=&quot;evil.example&quot;, X_Forwarded_Proto=scheme, Forwarded=f&quot;host=evil.example;proto={scheme}&quot;)
+        self.refused(&quot;another host in htu and in X-Forwarded-Host&quot;, lambda: dict(proofs=[self.proof(htu=evil)], **forwarded), elsewhere)
+        for name in (&quot;jti&quot;, &quot;htm&quot;, &quot;htu&quot;, &quot;iat&quot;, &quot;ath&quot;):
+            self.refused(f&quot;no {name}&quot;, wrong(leave=[name]))
+        self.refused(&quot;the hash of another token in ath&quot;, wrong(ath=encode(hashlib.sha256(b&quot;another&quot;).digest())))
+        self.refused(&quot;an hour old&quot;, wrong(iat=now - 3600))
+        self.refused(&quot;an hour ahead&quot;, wrong(iat=now + 3600))
+        if self.nonce:
+            for title, change in ((&quot;no nonce&quot;, dict(leave=[&quot;nonce&quot;])), (&quot;a nonce of our own&quot;, dict(nonce=&quot;our-own&quot;))):
+                result = self.send([self.proof(**change)])
+                self.tell(result[0] in (400, 401), result, title)
+
+        print(&quot;Replays:&quot;)
+        again = self.proof()
+        self.send([again])
+        result = self.send([again])
+        self.tell(result[0] in (400, 401), result, &quot;the same proof a second time&quot;)
+        self.at_once(self.proof())
+        self.last_second()
+        sys.exit(f&quot;{self.wrong} wrong answers&quot; if self.wrong else None)
+
+    def at_once(self, proof, count=20):
+        start, results = threading.Barrier(count), []
+
+        def one():
+            start.wait()
+            results.append(self.send([proof]))
+        threads = [threading.Thread(target=one) for _ in range(count)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        good = sum(200 &lt;= status &lt;= 299 for status, _ in results)
+        self.tell(good == 1, (good, &quot;passed&quot;), f&quot;one proof, {count} times at once: 1 has to pass&quot;)
+
+    def last_second(self):
+        &quot;&quot;&quot;Use a proof that is almost too old, and send it again until it is.&quot;&quot;&quot;
+        until = int(time.time()) + 3
+        proof = self.proof(iat=until - self.past)
+        first, second = self.send([proof]), (0, &quot;&quot;)
+        if not 200 &lt;= first[0] &lt;= 299:
+            return print(f&quot;skip  {first[0]} {first[1]}: a proof may be less than {self.past} seconds old here. Give the right number with -p&quot;)
+        while time.time() &lt; until + 2 and not 200 &lt;= second[0] &lt;= 299:
+            time.sleep(0.05)
+            second = self.send([proof])
+        self.tell(second[0] in (400, 401), second, &quot;one proof, again and again until it is too old&quot;)
+
+
+def main():
+    if sys.argv[1:2] == [&quot;key&quot;]:
+        private = ed25519.Ed25519PrivateKey.generate() if &quot;ed25519&quot; in sys.argv else ec.generate_private_key(ec.SECP256R1())
+        with open(&quot;key.pem&quot;, &quot;xb&quot;) as file:  # Fails if the file is there.
+            file.write(private.private_bytes(form.Encoding.PEM, form.PrivateFormat.PKCS8, form.NoEncryption()))
+        return print(&quot;jkt:&quot;, Key(private).jkt)
+    cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = cli.add_subparsers(dest=&quot;command&quot;, required=True)
+    proof, test = commands.add_parser(&quot;proof&quot;), commands.add_parser(&quot;test&quot;)
+    for command in (proof, test):
+        command.add_argument(&quot;method&quot;)
+        command.add_argument(&quot;url&quot;)
+    test.add_argument(&quot;-o&quot;, &quot;--origin&quot;, help=&quot;what clients write, if it is not what you connect to: https://api.example.com&quot;)
+    test.add_argument(&quot;-b&quot;, &quot;--body&quot;, help=&quot;JSON to send along&quot;)
+    test.add_argument(&quot;-p&quot;, &quot;--past&quot;, type=int, default=300, help=&quot;how many seconds old a proof may be&quot;)
+    options = cli.parse_args()
+    with open(&quot;key.pem&quot;, &quot;rb&quot;) as file:
+        key = Key(form.load_pem_private_key(file.read(), None))
+    if options.command == &quot;test&quot;:
+        return Tester(key, options).run()
+    nonce = os.environ.get(&quot;NONCE&quot;)
+    print(jwt(key, proof_claims(options.method, options.url, **({&quot;nonce&quot;: nonce} if nonce else {}))))
+
+
+if __name__ == &quot;__main__&quot;:
+    main()</code></pre>
+<p>Start one of the small servers:</p>
+<pre><code>python3 right_server.py 8470</code></pre>
+<p>In a second terminal, make a key and get a token that is tied to it. Then run the test:</p>
+<pre><code>python3 try_dpop.py key
+PROOF=$(python3 try_dpop.py proof POST http://127.0.0.1:8470/token)
+export TOKEN=$(curl -s -X POST http://127.0.0.1:8470/token -H &quot;DPoP: $PROOF&quot; | python3 -c &#x27;import json,sys; print(json.load(sys.stdin)[&quot;access_token&quot;])&#x27;)
+python3 try_dpop.py test GET http://127.0.0.1:8470/data</code></pre>
+<p>It prints:</p>
+<pre><code>These have to pass:
+ok    200                      a right proof
+ok    200                      the scheme and the host of htu in capitals
+ok    200                      a clock that is 50 seconds ahead
+These have to be refused:
+ok    401 invalid_dpop_proof   no proof
+ok    401 invalid_token        the token as Bearer, without a proof
+ok    401 invalid_token        the token as Bearer, with a right proof
+ok    400 invalid_request      two Authorization headers, DPoP first
+ok    400 invalid_request      two Authorization headers, DPoP last
+ok    401 invalid_dpop_proof   two DPoP headers, both right
+ok    401 invalid_dpop_proof   two proofs in one header
+ok    401 invalid_token        a stolen token with a proof of the thief
+ok    401 invalid_dpop_proof   your public key, signed by the thief
+ok    401 invalid_dpop_proof   your public key with the private part of the thief
+ok    401 invalid_dpop_proof   the private part in the jwk
+ok    401 invalid_dpop_proof   no jwk
+ok    401 invalid_dpop_proof   alg none
+ok    401 invalid_dpop_proof   alg HS256 with the public key as the secret
+ok    401 invalid_dpop_proof   typ JWT
+ok    401 invalid_dpop_proof   another method in htm
+ok    401 invalid_dpop_proof   another path in htu
+ok    401 invalid_dpop_proof   another host in htu
+ok    401 invalid_dpop_proof   another host in htu and in Host
+ok    401 invalid_dpop_proof   another host in htu and in X-Forwarded-Host
+ok    401 invalid_dpop_proof   no jti
+ok    401 invalid_dpop_proof   no htm
+ok    401 invalid_dpop_proof   no htu
+ok    401 invalid_dpop_proof   no iat
+ok    401 invalid_dpop_proof   no ath
+ok    401 invalid_dpop_proof   the hash of another token in ath
+ok    401 invalid_dpop_proof   an hour old
+ok    401 invalid_dpop_proof   an hour ahead
+Replays:
+ok    401 invalid_dpop_proof   the same proof a second time
+ok      1 passed               one proof, 20 times at once: 1 has to pass
+ok    401 invalid_dpop_proof   one proof, again and again until it is too old</code></pre>
+<p><strong><code>WRONG</code> means that your server should answer in another way.</strong> The right answer stands in the line above each group. For a wrong proof it is status 401, or 400, which fits two headers best. For another <code>Host</code>, 403, 404 and 421 are good too. <code>note</code> is for two things that we recommend and the RFC does not demand.</p>
+<p>To test your own server, start it on your computer and get a token for <code>key.pem</code>. Use the key only for tests, because one of the wrong proofs has its private part in it.</p>
+<ul>
+  <li>If your server believes that it is <code>https://api.example.com</code>, add <code>-o https://api.example.com</code>. The program still connects to your own computer.</li>
+  <li>If a request needs a body, add it: <code>test POST http://127.0.0.1:8470/data -b '{}'</code>. The right request has to get a status from 200 to 299.</li>
+  <li>If proofs may be less than 300 seconds old, give your number: <code>-p 120</code>. The last test needs it.</li>
+  <li>If the token endpoint wants a nonce, it sends one in <code>DPoP-Nonce</code>. Put it into the variable <code>NONCE</code> before you make the proof. In the test itself, the program does this alone. The small servers want nonces with <code>python3 right_server.py 8470 nonces</code>.</li>
+</ul>
+<p>The test cannot see everything. It does not look for weak Ed25519 keys, or for a store that throws entries out when it is full. It does not wait for a proof from a clock that is ahead to end. If you have several processes, twenty requests at once may all reach the same one. And try a revoked token yourself.</p>
+
+<h2>What did we test?</h2>
+<p>We took the programs from this page and ran them.</p>
+<ul>
+  <li><strong>The 218 cases</strong> in <a href="https://github.com/rattle-stack/core/blob/v0.26.0/dpop/tests/reference.py">the tests of our library</a>, which include the three proofs that the RFC prints. 215 have the same answer in both languages, and the other three are explained below.</li>
+  <li><strong>100,000 generated requests</strong> with real signatures, each with a few random changes in the header, the key, the claims, the text or what the server expects. Of these, 9,566 were right. Both languages accepted exactly the ones that the model of our library accepts, with the same thumbprint and the same last second.</li>
+  <li><strong>200,000 pairs of URLs</strong>, 144,049 of them different. No difference.</li>
+  <li><strong>Python</strong> 3.9.6, 3.10.21, 3.12.14, 3.13.15, 3.14.7 and 3.15.3, and <strong>Node.js</strong> 18.20.8, 20.20.2, 22.24.0, 24.20.0, 24.24.0 and 26.11.1.</li>
+  <li><strong>The small servers</strong> with <code>try_dpop.py</code>, with nonces and an Ed25519 key, and without nonces and with a P-256 key. The one in Python ran with all six versions, and the one in Node.js with 24.20.0 and 26.11.1. Nothing was wrong.</li>
+  <li><strong>47 mistakes that we planted</strong> in the functions and the servers, one at a time. All were found: 37 by the comparison with the model and 26 by <code>try_dpop.py</code>, which makes 45 together, and the last two by small tests of the store and the nonces.</li>
+</ul>
+<p>This is a test and not a proof. We tried no other server and no other client.</p>
+
+<h3>Where do the functions differ from our library?</h3>
+<ul>
+  <li><strong>Weak Ed25519 keys in an odd spelling.</strong> The same weak number can be written in more than one way. The functions say <code>WeakKey</code>, and the library says <code>Jwt</code>, mostly because the signature is wrong. Both refuse. One of the 218 cases is about this, and so are all 435 other reasons among the 100,000.</li>
+  <li><strong>The claims of the access token.</strong> <code>binding</code> takes them as your token library gives them, and there a name that is twice in the text is there only once. Our library reads the text itself and refuses a <code>jkt</code> that is there twice. This is the second case.</li>
+  <li><strong>Very large times.</strong> If you allow proofs that are billions of years old, the last second is a larger number here. This is the third case.</li>
+  <li><strong>One odd kind of Ed25519 signature.</strong> Whoever has the private key can add a small extra part to a signature. Our library accepts it, and OpenSSL, which does the work in both programs, refuses. Nobody can do this without the key. We made seven such proofs to see it.</li>
+  <li><strong>Fewer reasons.</strong> The functions say <code>BadKey</code> and <code>Jwt</code>, and the library also says why.</li>
+</ul>
+
+<h2>When an honest client is refused</h2>
+<p>This happens. Do not switch the check off, because then it protects nobody:</p>
+<ul>
+  <li><strong><code>Early</code>:</strong> the clock of the client is ahead. Allow 60 seconds, and keep entries longer in the store. If it happens always, the client counts <code>iat</code> in milliseconds.</li>
+  <li><strong><code>Old</code>:</strong> the clock is behind, or the client makes one proof and uses it many times. It can read your time in the header <code>Date</code>.</li>
+  <li><strong><code>Replay</code>:</strong> the client sent the same proof again after a network error. It needs a new one for each try (<a href="https://www.rfc-editor.org/rfc/rfc9449#section-7.3">7.3</a>).</li>
+  <li><strong><code>Url</code> for everybody:</strong> <code>origin</code> is wrong, or the proxy changes the path. <strong><code>Url</code> for some:</strong> a slash at the end, or another name of your server. Name one URL in your documents.</li>
+  <li><strong><code>Algorithm</code>:</strong> RS256 or PS256, which these functions do not take, or the new name <code>Ed25519</code> from <a href="https://www.rfc-editor.org/rfc/rfc9864">RFC 9864</a>. Name <code>ES256</code> first in <code>algs</code> and in your metadata.</li>
+  <li><strong><code>Jwt</code>:</strong> <code>iat</code> with a fraction such as <code>1798900000.5</code>, or <code>aud</code> or <code>crit</code> in the proof. The RFC has neither of these two in a proof.</li>
+</ul>
+
+<h2>What does DPoP not protect?</h2>
+<ul>
+  <li><strong>The body, the query and the other headers.</strong> The proof does not name them (<a href="https://www.rfc-editor.org/rfc/rfc9449#section-11.7">11.7</a>). Whoever gets a proof before it is used can send it with another body. So you still need TLS on the whole way, and proofs do not belong into logs.</li>
+  <li><strong>A client that is taken over.</strong> Code that runs in the client, such as a foreign script on a web page, can use the key and ask for proofs (<a href="https://www.rfc-editor.org/rfc/rfc9449#section-11.4">11.4</a>). If the key cannot be exported, this ends with the access to the client. If you use no nonces, proofs for later can be made before.</li>
+  <li><strong>What the token may do.</strong> Scopes, audience and the rights of the person are your own checks.</li>
+</ul>
+<p>For MCP there is an optional <a href="https://github.com/modelcontextprotocol/ext-auth/blob/main/specification/experimental/dpop.mdx">draft of an extension</a> with DPoP. It allows at most 5 minutes in each direction. Most MCP requests are a <code>POST</code> to one URL, so <code>htm</code> and <code>htu</code> tell little apart there, and the store matters more. The draft can change. <a href="../find-the-authorization-server-of-an-mcp-server/">Another guide</a> shows how an MCP client keeps its tokens apart.</p>
+
+<h2>With a proved library in Rattle</h2>
+<p><a href="https://github.com/anthropics/rattle">Rattle</a> is a language whose compiler checks proofs about your code. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library <a href="https://github.com/rattle-stack/core/tree/v0.26.0/dpop">dpop</a> is in Core from version 0.26.0. This is the part for a request to your API:</p>
+<pre><code>use stack_dpop::{Binding, Bound, Expected, Proof, Purpose, Refusal, Replay, binding, check};
+
+pub enum Answer {
+    /// `invalid_token`: the token is tied to another key, or to none.
+    InvalidToken,
+    /// `use_dpop_nonce`, and a new nonce in `DPoP-Nonce`.
+    NewNonce,
+    /// `invalid_dpop_proof`.
+    InvalidProof,
+}
+
+/// `lines` holds the values of all DPoP headers. `claims` is the JSON of this access token, which you have checked before.
+fn protect(lines: &amp;[&amp;[u8]], token: &amp;[u8], claims: &amp;[u8], wanted: Expected&lt;&#x27;_&gt;) -&gt; Result&lt;Proof, Answer&gt; {
+    let Binding::ToKey(jkt) = binding(claims) else { return Err(Answer::InvalidToken); };
+    match check(lines, Expected { purpose: Purpose::AccessToken(Bound { token, jkt: &amp;jkt }), ..wanted }) {
+        Ok(proof) =&gt; Ok(proof),
+        Err(Refusal::OtherKey) =&gt; Err(Answer::InvalidToken),
+        Err(Refusal::Nonce) =&gt; Err(Answer::NewNonce),
+        Err(_) =&gt; Err(Answer::InvalidProof),
+    }
+}
+
+/// `new`: your store did not have `proof.replay()` before, and keeps it now. Serve the request only if a thumbprint comes back.
+fn finish(proof: Proof, new: bool) -&gt; Option&lt;[u8; 43]&gt; {
+    proof.finish(if new { Replay::First } else { Replay::Seen })
+}</code></pre>
+<p>You cannot forget the store by accident. A program that drops a <code>Proof</code> without an answer about the replay does not compile. The <a href="https://github.com/rattle-stack/core/tree/v0.26.0/dpop#use">README</a> shows what <code>wanted</code> holds, and the functions for <code>Bearer</code> and for the token endpoint. These functions are also in <a href="https://github.com/rattle-stack/core/blob/v0.26.0/dpop/tests/src/main.rt">the library's tests</a>, with contracts that say when each answer is given.</p>
+
+<h2>What the proof says, and what it does not say</h2>
+<ul>
+  <li><strong>The output is proved.</strong> For every input, <code>check</code> accepts a proof exactly if it is right by our <a href="https://github.com/rattle-stack/core/blob/v0.26.0/dpop/specs/Defs.antt">written definition</a>, which quotes the RFC. The reason for a refusal is true. Nothing can panic.</li>
+  <li><strong>Nothing about the running time.</strong></li>
+  <li><strong>Nothing about security itself.</strong> That nobody can sign without the key, or find two texts with one hash, is an assumption.</li>
+  <li><strong>Nothing about your server.</strong> The store, the clock, the access token, <code>origin</code> and two <code>Authorization</code> headers are up to you.</li>
+  <li><strong>Nothing about the programs in Python and Node.js.</strong> They are tested against the model, and not proved.</li>
+</ul>
+<p>We attacked the library before its release, with 114 wrong programs and definitions. The prover refused 103 and accepted 10, and one we did not finish. Nine of the 10 were wrong definitions with code that agreed, and they are fixed. The other one was harmless. The worst mistakes were in our README: whoever followed it to the letter could let a dead token or a replay through. The last second and <code>active</code> above come from there. <a href="https://github.com/rattle-stack/core/blob/v0.26.0/docs/contract-attacks/round-18.md">The report</a> has all of them. We attacked our own work. No independent review. Rattle is a research toolchain, and nobody has audited the library.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p>RattleStack is a community project independent of Anthropic.</p>
+      <nav aria-label="Resources">
+        <a href="https://rattle-stack.github.io/registry/">Package directory</a>
+        <a href="../../llms.txt">For AI agents</a>
+        <a href="https://github.com/anthropics/rattle">Rattle</a>
+        <a href="https://github.com/rattle-stack/registry/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -69,6 +69,7 @@
 <p>An old entry without an issuer fits nothing. Delete it and sign in again. Do not write the next issuer that you see beside it.</p>
 <p>We found no public advisory about access tokens that are looked up by issuer alone. But we made this mistake ourselves: a draft of the README of our library gave that advice. We found it before the release.</p>
 <p>Also send <code>resource</code> with the full URL of the MCP server, in the authorization request and in the token request (<a href="https://www.rfc-editor.org/rfc/rfc8707#section-2">RFC 8707</a>). Then the authorization server can make a token that is good only there. It helps only if the authorization server looks at it, and you cannot see that from outside. So show the person the scopes that you ask for. And have no secret in that URL, such as <code>?api_key=</code>, because the authorization server gets it.</p>
+<p>A token that is tied to a key is of no use to the wrong server. <a href="../check-a-dpop-proof-on-your-server/">Another guide</a> shows how a server checks that.</p>
 
 <h2>The way from the 401 to the token</h2>
 <p>These steps follow the <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery">MCP specification of 28 July 2026</a>. The functions below do the checks.</p>
