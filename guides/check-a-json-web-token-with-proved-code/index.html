@@ -130,7 +130,7 @@ refused</code></pre>
 <p>For HS256, call <code>verify_hs256(key, token, &amp;policy, now, out)</code>. The key is shared with the server that makes the tokens and has at least 32 bytes.</p>
 
 <h2>Which mistakes this rules out</h2>
-<p>The contract says that a token is accepted exactly if a <a href="https://github.com/rattle-stack/core/blob/v0.24.0/jwt/specs/Defs.antt">written definition</a> holds and its payload fits in <code>out</code>. The names in brackets are the lines of the definition that such a token breaks.</p>
+<p>The contract says that a token is accepted exactly if a <a href="https://github.com/rattle-stack/core/blob/v0.25.0/jwt/specs/Defs.antt">written definition</a> holds and its payload fits in <code>out</code>. The names in brackets are the lines of the definition that such a token breaks.</p>
 <ul>
   <li><strong><code>"alg":"none"</code></strong> (<code>signed</code>, <code>alg</code>). There is no such algorithm here. A token without a right signature is refused.</li>
   <li><strong>Algorithm confusion</strong> (<code>signed</code>, <code>alg</code>). An attacker uses your public key as the key of an HS256 token. The function that you call decides the algorithm, never the token, and <code>verify_ed25519</code> accepts only Ed25519 signatures. Never call <code>verify_hs256</code> with a public key. The library cannot tell.</li>
@@ -145,9 +145,9 @@ refused</code></pre>
 <ul>
   <li><strong>RSA, and most of ECDSA.</strong> Tokens with RS256, PS256 or ES384 are refused.</li>
   <li><strong>Encrypted tokens (JWE).</strong></li>
-  <li><strong>Fetching keys.</strong> <code>key_id</code> reads the <code>kid</code> of a token so that you can pick a key. Anyone can have written it. <a href="https://github.com/rattle-stack/core/tree/v0.24.0/jwk">jwk</a> finds the key with that id in a key set that you fetched.</li>
+  <li><strong>Fetching keys.</strong> <code>key_id</code> reads the <code>kid</code> of a token so that you can pick a key. Anyone can have written it. <a href="https://github.com/rattle-stack/core/tree/v0.25.0/jwk">jwk</a> finds the key with that id in a key set that you fetched.</li>
   <li><strong>Replay.</strong> Nothing remembers a <code>jti</code>, so a token can be used again until it expires.</li>
-  <li><strong>Your own claims.</strong> After <code>Ok</code>, the payload is at the start of <code>out</code>. Read it with Core's <a href="https://github.com/rattle-stack/core/tree/v0.24.0/json">json</a> library.</li>
+  <li><strong>Your own claims.</strong> After <code>Ok</code>, the payload is at the start of <code>out</code>. Read it with Core's <a href="https://github.com/rattle-stack/core/tree/v0.25.0/json">json</a> library.</li>
   <li><strong>Some unusual tokens.</strong> A header of more than 1024 bytes and a date with a fraction are refused, though RFC 7519 allows them.</li>
 </ul>
 
@@ -157,7 +157,7 @@ refused</code></pre>
   <li><strong>Timing.</strong> The proofs cover the output, not how long it takes.</li>
   <li><strong>The clock.</strong> The library believes the time that you give it.</li>
 </ul>
-<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.24.0/jwt">page</a> has every rule and every reason for a refusal.</p>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.25.0/jwt">page</a> has every rule and every reason for a refusal.</p>
     </div>
   </main>
   <footer>

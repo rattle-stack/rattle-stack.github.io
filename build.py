@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.21.0"
-CORE_VERSION = "0.24.0"
+CORE_VERSION = "0.25.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.24.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All seventy-seven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All seventy-nine libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -233,6 +233,7 @@ rattle-stack new packets --with core-binary@{STARTER_CORE}''')}
 <h2>In any MCP client</h2>
 {code(f'''uvx --with "rattle-init[mcp]=={CLIENT}" rattle-init@{CLIENT} mcp --root /path/to/project''')}
 <p>The server offers ten read-only tools over stdio: search Core or a saved copy of the directory, describe a package, explain why a dependency is present, list and compare contracts, compare two releases, check a state machine and read proof goals from a compiler log. It never builds, installs or edits. Its name in the MCP Registry is <code>io.github.rattle-stack/rattlestack</code>. The <a href="{TOOLS}/blob/main/init/MCP.md">MCP guide</a> has the Codex and VS Code settings.</p>
+<p>Over stdio there is no port that a website could reach. If you write a server that speaks HTTP, <a href="../protect-a-localhost-mcp-server/">protect it from websites</a>.</p>
 
 <h2>In an existing project</h2>
 <p>Add two lines to your own <code>AGENTS.md</code> or <code>CLAUDE.md</code>.</p>
@@ -1150,6 +1151,7 @@ node -p 'new URL(String.raw`http://good.example\@evil.example/`).hostname' ''')}
 <p>Say you look a name up, see a public address, and give the URL to your HTTP client. The client looks the name up again. Whoever owns the name can answer with a public address first and with <code>127.0.0.1</code> a moment later. A DNS answer may have a lifetime of zero, which means by <a href="https://www.rfc-editor.org/rfc/rfc1035#section-3.2.1">RFC 1035</a> that nobody should keep it. This is called DNS rebinding.</p>
 <p>We played it through on one computer with a resolver that gives two answers. The check saw <code>8.8.8.8</code> and passed, and then <code>urlopen</code> read a page from <code>127.0.0.1</code>.</p>
 <p>So look the name up once, check the addresses, and connect to one of these addresses.</p>
+<p>Websites use the same trick to reach a server on your own computer. <a href="../protect-a-localhost-mcp-server/">Another guide</a> shows how to stop that.</p>
 
 <h2>Redirects start everything again</h2>
 <p>A good server can answer with <code>302</code> and <code>Location: http://127.0.0.1/admin</code>. Python's <code>urlopen</code> follows that, and so does <code>fetch</code> in Node.js, because <code>follow</code> is the default in the <a href="https://fetch.spec.whatwg.org/#concept-request-redirect-mode">Fetch Standard</a>. We tried both against a server on <code>127.0.0.1</code>.</p>
@@ -1344,6 +1346,382 @@ rattle-stack setup fetcher --with weburl''')}
 <h2>One more wall</h2>
 <p>A check in your code can have a hole. So let the program that fetches run where it can reach nothing inside: on a machine or in a network of its own, with a firewall that lets it out only to the internet. Give it no keys. Do not show users why a fetch failed, because "refused" and "no answer" tell them what is there.</p>
 <p>The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html">OWASP cheat sheet on SSRF</a> has more on lists of allowed servers.</p>""",
+    ),
+    dict(
+        slug="protect-a-localhost-mcp-server",
+        question="How do I protect an MCP server on localhost from websites?",
+        summary="How to stop websites and DNS rebinding from reaching an MCP server, development server or dashboard on your own computer, with programs to copy.",
+        answer=("Websites can send requests to a server on your own computer. Before anything else, compare the <code>Host</code> header with a list that you wrote, such as <code>localhost:8080</code>. "
+                "If there is an <code>Origin</code> header, compare it with a list too, and never with <code>Host</code>. If there is none, refuse the request when <code>Sec-Fetch-Site</code> names another site. "
+                "Answer <code>403</code>. Bind the server to <code>127.0.0.1</code>, and ask for a token, because other programs can write any header. "
+                "This also stops DNS rebinding. Below are programs in Python and Node.js, a script to test your server, and a proved library for Rattle."),
+        body=f"""<h2>What can a website do to localhost?</h2>
+<p>A page that you open can tell your browser to send requests to <code>http://localhost:8080</code>. Your browser runs on your computer, so a firewall against the outside does not stop it. There are two cases.</p>
+<p><strong>The plain request.</strong> The page sends a <code>GET</code>, or a <code>POST</code> that a form could send too. The browser <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#simple_requests">does not ask your server first</a>. The page cannot read the answer, but your server has done the work. If the request deletes a file, the file is gone. For a <code>POST</code> with the type <code>application/json</code> the browser asks first. So also refuse every other type if you expect JSON.</p>
+<p><strong>DNS rebinding.</strong> Here the page can read the answers too. It works like this:</p>
+<ol>
+  <li>You open <code>http://evil.example:8080</code>. The name leads to the attacker's server, which sends a page.</li>
+  <li>The attacker changes the address of the name to <code>127.0.0.1</code>.</li>
+  <li>The page asks <code>http://evil.example:8080/</code> again. The request now goes to your own computer, to your server on port 8080.</li>
+  <li>For the browser, this is still the same site. So the page may read the answer.</li>
+</ol>
+<p>You can see it without a browser. In an empty folder, start the small web server of Python, which has no such check:</p>
+{code(r'''python3 -m http.server 8081 --bind 127.0.0.1''')}
+<p>In a second terminal, let curl believe that <code>evil.example</code> is your computer:</p>
+{code(r'''curl -s -o /dev/null -w '%{http_code}\n' --resolve evil.example:8081:127.0.0.1 http://evil.example:8081/''')}
+<p>It prints <code>200</code>. With the programs below on that port, it prints <code>403</code>.</p>
+
+<h2>What does the MCP specification demand?</h2>
+<p>The <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http">version of 28 July 2026</a> says three things about servers that speak HTTP:</p>
+<ul>
+  <li>They <strong>must</strong> validate the <code>Origin</code> header on all incoming connections. If it is there and invalid, they must answer <code>403</code>.</li>
+  <li>If they run locally, they <strong>should</strong> bind only to <code>127.0.0.1</code>, and not to <code>0.0.0.0</code>.</li>
+  <li>They <strong>should</strong> have proper authentication for all connections.</li>
+</ul>
+<p>It does not say there how to validate, and it does not speak of <code>Host</code> there. In this version each message is a <code>POST</code>, and browsers send <code>Origin</code> with every <code>POST</code>. So a list of origins already stops rebinding at the MCP address itself. Check <code>Host</code> too. It also covers <code>GET</code>, which older versions of MCP use, and every other page of your server.</p>
+<p>If your server talks over stdio, it has no port, and this page is not about it.</p>
+
+<h2>Why not compare Origin with Host?</h2>
+<p>It looks like a good check without a list, and it fails in just the case that matters:</p>
+{code(r'''def looks_safe(host, origin):
+    return origin == "http://" + host
+
+print(looks_safe("evil.example:8080", "http://evil.example:8080"))''')}
+<p>This prints <code>True</code>. After rebinding, both headers have the name of the attacker. Only a list that you wrote knows that this is not your server.</p>
+<p>Each check alone has a hole:</p>
+<ul>
+  <li><strong>Only <code>Host</code>:</strong> a page of another site can ask <code>http://localhost:8080</code> without any trick. Then <code>Host</code> is right.</li>
+  <li><strong>Only <code>Origin</code>:</strong> after rebinding, a <code>GET</code> goes to the page's own site, and browsers send no <code>Origin</code> with it.</li>
+</ul>
+<p>Compare the whole value, with the port. <code>http://localhost.evil.example</code> starts with <code>http://localhost</code>.</p>
+
+<h2>A program in Python</h2>
+<p>This needs only Python's own library. Save it as <code>gate.py</code>:</p>
+{code(r'''"""gate.py PORT: a local server that refuses requests from other websites."""
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+NAMES = ("localhost", "127.0.0.1", "[::1]")
+ORIGINS = ()  # Pages elsewhere that may call you, such as "https://app.example". Never "null".
+OTHER_SITE = (403, "from another site")
+
+
+def refusal(port, hosts, origins, sites):
+    """None if the request may go on, or else a status and a reason. Takes lists with all values of the three headers."""
+    right_hosts = [f"{name}:{port}" for name in NAMES]
+    right_origins = [f"http://{host}" for host in right_hosts]
+    if port == 80:  # Browsers leave the usual port out.
+        right_hosts += NAMES
+        right_origins = [f"http://{name}" for name in NAMES]
+    if len(hosts) != 1:
+        return 400, "there must be one Host"
+    if hosts[0].lower() not in right_hosts:
+        return 403, "wrong Host"
+    if len(origins) > 1 or (origins and origins[0] not in (*right_origins, *ORIGINS)):
+        return 403, "wrong Origin"
+    if not origins and sites not in ([], ["same-origin"], ["none"]):
+        return OTHER_SITE
+    return None
+
+
+class Gate:
+    """For ASGI: app = Gate(app, 8080). It must be the outermost layer."""
+
+    def __init__(self, app, port):
+        self.app, self.port = app, port
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self.app(scope, receive, send)
+
+        def every(name):
+            return [value.decode("latin-1") for key, value in scope["headers"] if key.lower() == name]
+
+        why = refusal(self.port, every(b"host"), every(b"origin"), every(b"sec-fetch-site"))
+        if why is None:
+            await self.app(scope, receive, send)
+        elif scope["type"] == "websocket":
+            await receive()
+            await send({"type": "websocket.close"})  # Before it is accepted, this means status 403.
+        else:
+            await send({"type": "http.response.start", "status": why[0], "headers": [(b"content-type", b"text/plain")]})
+            await send({"type": "http.response.body", "body": why[1].encode()})
+
+
+class Handler(BaseHTTPRequestHandler):
+    """For the server in Python's own library."""
+
+    def parse_request(self):  # Runs before do_GET, do_POST and all others.
+        if not super().parse_request():
+            return False
+        every = [[value.strip(" \t") for value in self.headers.get_all(name, [])] for name in ("Host", "Origin", "Sec-Fetch-Site")]
+        why = refusal(self.server.server_port, *every)
+        if why:
+            self.send_error(*why)
+        return why is None
+
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"hello\n")
+
+    do_POST = do_GET
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()''')}
+<p>Start it with <code>python3 gate.py 8080</code>. The function <code>refusal</code> decides. The class <code>Gate</code> puts it before an ASGI application, also for WebSockets. The class <code>Handler</code> shows it with the small server of Python, which is good for a test and <a href="https://docs.python.org/3/library/http.server.html">not made for production</a>. The names on the list must be in small letters.</p>
+
+<h2>The same in Node.js</h2>
+<p>This needs Node.js 18.3 or newer and no packages. Save it as <code>gate.mjs</code>:</p>
+{code(r'''// gate.mjs: refuses requests from other websites to a local server.
+const NAMES = ["localhost", "127.0.0.1", "[::1]"];
+const ORIGINS = []; // Pages elsewhere that may call you, such as "https://app.example". Never "null".
+export const OTHER_SITE = [403, "from another site"];
+
+// Null if the request may go on, or else a status and a reason. Takes arrays with all values of the three headers.
+export function refusal(port, hosts, origins, sites) {
+  const names = NAMES.map((name) => `${name}:${port}`);
+  const usual = port === 80; // Browsers leave the usual port out.
+  const rightHosts = usual ? [...names, ...NAMES] : names;
+  const rightOrigins = [...(usual ? NAMES : names).map((host) => `http://${host}`), ...ORIGINS];
+  if (hosts.length !== 1) return [400, "there must be one Host"];
+  if (!rightHosts.includes(hosts[0].toLowerCase())) return [403, "wrong Host"];
+  if (origins.length > 1) return [403, "wrong Origin"];
+  if (origins.length === 1) return rightOrigins.includes(origins[0]) ? null : [403, "wrong Origin"];
+  if (sites.length === 0) return null;
+  return sites.length === 1 && ["same-origin", "none"].includes(sites[0]) ? null : OTHER_SITE;
+}
+
+export function check(port, request) {
+  const all = request.headersDistinct; // Not request.headers, which drops a second Host.
+  return refusal(port, all.host ?? [], all.origin ?? [], all["sec-fetch-site"] ?? []);
+}
+
+// The form (request, response, next) is the one that Connect and Express use.
+export function gate(port) {
+  return (request, response, next) => {
+    const why = check(port, request);
+    if (!why) return next();
+    response.writeHead(why[0], { "content-type": "text/plain", connection: "close" });
+    response.end(`${why[1]}\n`);
+  };
+}''')}
+<p>And this is a server that uses it, <code>server.mjs</code>. Start it with <code>node server.mjs 8080</code>:</p>
+{code(r'''// node server.mjs PORT
+import { createServer } from "node:http";
+import { check, gate } from "./gate.mjs";
+
+const port = Number(process.argv[2]);
+const first = gate(port);
+
+const server = createServer((request, response) => {
+  first(request, response, () => response.end("hello\n"));
+});
+
+// A WebSocket does not come through the function above.
+server.on("upgrade", (request, socket) => {
+  const why = check(port, request) ?? [501, "no WebSocket here"]; // Call your WebSocket library here instead of 501.
+  socket.end(`HTTP/1.1 ${why[0]} Refused\r\nconnection: close\r\n\r\n${why[1]}\n`);
+});
+
+server.listen(port, "127.0.0.1");''')}
+<p>The line with <code>headersDistinct</code> matters. Node <a href="https://nodejs.org/docs/latest-v24.x/api/http.html#messageheaders">drops a second <code>Host</code></a> from <code>request.headers</code>, so you would not see that there were two.</p>
+
+<h2>What did we test?</h2>
+<p>Both programs decide like our library below does for <code>local(port)</code>, with any port from 1 to 65535. We compared them with the model in <a href="{CORE}/blob/v0.25.0/localgate/tests/reference.py">the library's tests</a> on 300,015 generated requests, of which 166,001 were different ones. There was no difference, with Python 3.9.6, 3.12.14 and 3.15.3 and with Node.js 18.20.8, 20.20.2, 22.24.0, 24.20.0 and 24.24.0. Then we sent 20,000 requests over real connections to each of these servers, and the status was always the expected one.</p>
+<p>We called <code>Gate</code> with requests in the form that ASGI prescribes, and did not run it behind a real ASGI server. We did not run <code>gate</code> in Express.</p>
+
+<h2>Requests without an Origin</h2>
+<p>Do not refuse them all. <code>curl</code> sends none, and MCP clients outside a browser usually send none either. A browser sends none if you type the address of your dashboard.</p>
+<p>But links, images and scripts of other websites come without <code>Origin</code> too. For these, browsers send <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site"><code>Sec-Fetch-Site</code></a>. Let <code>same-origin</code> and <code>none</code> through, and refuse <code>cross-site</code> and <code>same-site</code>. If the header is missing, go on. What it does not do:</p>
+<ul>
+  <li><strong>It does not help against rebinding.</strong> For the browser, the page asks its own site. Only <code>Host</code> shows it.</li>
+  <li><strong>It is not sent to every address.</strong> Browsers send it to https, and to <code>localhost</code>, <code>127.0.0.1</code> and <code>[::1]</code>. They do not send it to a name such as <code>http://box.lan</code>.</li>
+  <li><strong><code>none</code> is no proof that you typed the address.</strong> A link in a mail program has it too.</li>
+</ul>
+<p>So a <code>GET</code> must never change anything. If your server needs no <code>GET</code>, refuse it. The MCP version of 28 July 2026 says that servers should <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#earlier-streamable-http-revisions">answer it with <code>405</code></a> if they support no older version.</p>
+
+<h2>What about CORS?</h2>
+<p>CORS does not protect your server. It is a way to let other pages in. Without it, a page of another site cannot read your answers, but its simple requests still arrive.</p>
+<p>If a web page elsewhere has to call your server, put its origin into <code>ORIGINS</code>. The browser then also wants an answer to a question that it sends first, the preflight. It is an <code>OPTIONS</code> request. This server answers it for one page, here <code>https://app.example</code>:</p>
+{code(r'''// node cors.mjs PORT
+import { createServer } from "node:http";
+import { gate } from "./gate.mjs";
+
+const APP = "https://app.example"; // Put it into ORIGINS in gate.mjs too.
+const port = Number(process.argv[2]);
+const first = gate(port);
+
+createServer((request, response) => first(request, response, () => {
+  response.setHeader("vary", "Origin");
+  if (request.headers.origin === APP) {
+    response.setHeader("access-control-allow-origin", APP);
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, {
+        "access-control-allow-methods": "POST",
+        "access-control-allow-headers": "content-type, authorization, mcp-protocol-version, mcp-method, mcp-name",
+      });
+      return response.end();
+    }
+  }
+  // Ask for the token here, and then do your work.
+  response.end("hello\n");
+})).listen(port, "127.0.0.1");''')}
+<ul>
+  <li><strong>The order matters.</strong> First the gate, then CORS, then the token, because a preflight never carries the token.</li>
+  <li><strong>Never send <code>*</code>, and never send back whatever <code>Origin</code> came in.</strong> Then every website can read the answers.</li>
+  <li>The last three header names are those that MCP wants <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#request-metadata">with a request</a>. Add your own if you use more.</li>
+</ul>
+<p>We tried this server with curl, and not with a page in a browser.</p>
+
+<h2>Ask for a token too</h2>
+<p>All of this is about browsers. Any other program can write any header, so <code>Host: localhost:8080</code> proves nothing. Other programs and other users of the same computer reach the port as well.</p>
+<p>So make a random token when the server is installed or started, and give it to the client. One of these makes one:</p>
+{code(r'''python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+node -p 'require("node:crypto").randomBytes(32).toString("base64url")' ''')}
+<p>The client sends it as <code>Authorization: Bearer ...</code>. Compare it with <a href="https://docs.python.org/3/library/secrets.html#secrets.compare_digest"><code>secrets.compare_digest</code></a> or <a href="https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptotimingsafeequala-b"><code>crypto.timingSafeEqual</code></a>, and answer <code>401</code> if it is wrong. Do not put it into the address, because addresses end up in logs.</p>
+
+<h2>Mistakes that undo the check</h2>
+<ul>
+  <li><strong>A proxy that writes its own <code>Host</code>.</strong> nginx does this <a href="https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header">unless you tell it not to</a>. So do proxies of development servers with <a href="https://github.com/http-party/node-http-proxy#options"><code>changeOrigin: true</code></a>. Then each request seems to ask for <code>localhost</code>, and rebinding works again. In nginx, write <code>proxy_set_header Host $http_host;</code> and use the name and port outside in your list. Or make the check in the proxy. We have this from the documentation and did not run nginx. Do not take the name from <code>X-Forwarded-Host</code>, because anybody can write it.</li>
+  <li><strong><code>0.0.0.0</code>.</strong> This opens the port to your whole network, and everybody there can write the right <code>Host</code>. Bind to <code>127.0.0.1</code>.</li>
+  <li><strong>Containers.</strong> Inside a container the server has to listen on all addresses. So publish the port <a href="https://docs.docker.com/engine/network/port-publishing/">on the loopback address only</a>, as in <code>docker run -p 127.0.0.1:8080:8080</code>. With <code>-p 8080:8080</code> the port is open to others. Check against the port outside. Docker warns that before version 28.0.0, machines in the same network segment could reach such a port anyway. We ran no container for this.</li>
+  <li><strong><code>null</code> on the list.</strong> Any website can send <code>Origin: null</code>, from a frame with the attribute <code>sandbox</code>. If your own forms send it, look at your referrer policy. With <code>no-referrer</code>, browsers <a href="https://fetch.spec.whatwg.org/#origin-header">write <code>null</code></a> for a form with <code>POST</code>. <a href="https://github.com/helmetjs/helmet">helmet</a> sets this policy by default. Use <code>same-origin</code>.</li>
+  <li><strong>All extensions on the list.</strong> List the one that you need, such as <code>chrome-extension://</code> with its id. In Firefox the id is <a href="https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Chrome_incompatibilities">another one in each browser</a>, so let the user enter it. An extension with the right to read <code>localhost</code> can send a <code>GET</code> without <code>Origin</code>. This check does not stop it, and the token does.</li>
+  <li><strong>A check that comes too late.</strong> It has to run before everything else, on every path, for <code>OPTIONS</code> and before you accept a WebSocket. CORS does not apply to WebSockets, so there the check is all you have.</li>
+</ul>
+
+<h3>The way back from a login</h3>
+<p>With OAuth, the login page sends the browser back to an address such as <code>http://localhost:8080/callback</code>. This comes from another site, so the check refuses it. Do not leave the check out for this path, because then nobody looks at <code>Host</code>. Ignore only the one reason, and only here. In <code>gate.py</code>, put this before <code>if why:</code></p>
+{code(r'''        if why == OTHER_SITE and self.command == "GET" and self.path.split("?")[0] == "/callback":
+            why = None  # Now check state.''')}
+<p><code>OTHER_SITE</code> is the last of the reasons, so <code>Host</code> was right and there was no <code>Origin</code>. Then compare <code>state</code> with the value that you sent, as OAuth demands.</p>
+
+<h2>Do browsers not stop this themselves?</h2>
+<p>Partly, and more than before. <a href="https://developer.chrome.com/release-notes/142">Chrome since version 142</a> and <a href="https://www.firefox.com/en-US/firefox/153.0/releasenotes/">Firefox since version 153</a> ask you before a public website may reach programs on your computer. This is called <a href="https://wicg.github.io/local-network-access/">Local Network Access</a>. It looks at the address that the browser really connects to, so it also works against rebinding. Do not rely on it alone:</p>
+<ul>
+  <li><strong>One click on Allow ends it</strong> for that website.</li>
+  <li><strong>Links are not covered in Chrome.</strong> The draft of 30 December 2026 says that Chromium applies the rule to frames, and not yet to a whole page that opens your address.</li>
+  <li><strong>Not every browser has it.</strong> In WebKit, the base of Safari, we found <a href="https://bugs.webkit.org/show_bug.cgi?id=250607">work on it</a> and no release that says it is on. Old versions stay in use too.</li>
+  <li><strong>It is about pages from outside.</strong> A page that another program serves on your own computer is a different case.</li>
+</ul>
+
+<h2>Your SDK or dev server may have a setting</h2>
+<p>We read the source or the documents of these versions on 2 January 2027, and did not run them. "On" means that it works without any setting if the server is bound to <code>127.0.0.1</code>.</p>
+<ul>
+  <li><strong><a href="https://github.com/modelcontextprotocol/python-sdk/blob/v2.4.1/docs/run/deploy.md">MCP Python SDK 2.4.1</a>:</strong> on, for <code>Host</code> and <code>Origin</code>. It answers <code>421</code> for a wrong <code>Host</code>. Another <code>host=</code>, such as <code>0.0.0.0</code>, turns it off. Then give <code>transport_security=TransportSecuritySettings(allowed_hosts=[...], allowed_origins=[...])</code>.</li>
+  <li><strong><a href="https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/serving/express.md">MCP TypeScript SDK 2.6.0</a>:</strong> on, for both, if you use <code>createMcpExpressApp</code>, or the same for Hono or Fastify. For <code>0.0.0.0</code>, set <code>allowedHosts</code> and <code>allowedOrigins</code>. <code>createMcpHandler</code> alone checks neither. With <code>node:http</code>, call <a href="https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/packages/middleware/node/README.md"><code>localhostHostValidation()</code> and <code>localhostOriginValidation()</code></a>. In version 1.32.3, <code>createMcpExpressApp</code> checks only <code>Host</code>.</li>
+  <li><strong><a href="https://github.com/modelcontextprotocol/go-sdk/blob/v1.9.1/mcp/streamable.go">MCP Go SDK 1.9.1</a>:</strong> on for <code>Host</code>, unless you set <code>DisableLocalhostProtection</code>. For <code>Origin</code>, its comments tell you to wrap the handler with <a href="https://pkg.go.dev/net/http#CrossOriginProtection"><code>http.NewCrossOriginProtection()</code></a>.</li>
+  <li><strong><a href="https://github.com/modelcontextprotocol/rust-sdk/blob/rmcp-v3.17.1/crates/rmcp/src/transport/streamable_http_server/tower.rs">MCP Rust SDK, rmcp 3.17.1</a>:</strong> on for <code>Host</code>, with <code>allowed_hosts</code>. Turn the check of <code>Origin</code> on with <code>with_allowed_origins</code> or <code>enforce_origin_validation</code>.</li>
+  <li><strong><a href="https://github.com/modelcontextprotocol/kotlin-sdk/blob/0.17.2/kotlin-sdk-server/src/commonMain/kotlin/io/modelcontextprotocol/kotlin/sdk/server/KtorServer.kt">MCP Kotlin SDK 0.17.2</a>:</strong> on, for both, by <code>enableDnsRebindingProtection</code>. If you set <code>allowedHosts</code>, set <code>allowedOrigins</code> too, or <code>Origin</code> is not checked.</li>
+  <li><strong><a href="https://github.com/modelcontextprotocol/java-sdk/blob/v2.2.1/docs/server.md#http-transport-security">MCP Java SDK 2.2.1</a>:</strong> you turn the check of <code>Host</code> on. Give <code>httpHeaderValidator</code> a <code>DefaultServerTransportSecurityValidator</code> with <code>allowedHost</code> and <code>allowedOrigin</code>.</li>
+  <li><strong><a href="https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.5.0/docs/concepts/transports/transports.md#host-name-validation">MCP C# SDK 2.5.0</a>:</strong> set <code>"AllowedHosts": "localhost;127.0.0.1;[::1]"</code> in the settings of ASP.NET Core. This is for <code>Host</code> only.</li>
+  <li><strong><a href="https://vite.dev/config/server-options#server-allowedhosts">Vite</a> and <a href="https://webpack.js.org/configuration/dev-server/#devserverallowedhosts">webpack-dev-server</a>:</strong> both have <code>allowedHosts</code>. Add names to the list. Never set it to <code>true</code> in Vite or to <code>"all"</code> in webpack, because both documents say that this allows DNS rebinding.</li>
+  <li><strong><a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins">Next.js</a>:</strong> <code>allowedDevOrigins</code> lists the other names that may ask the development server.</li>
+</ul>
+<p>Some of these accept any port of <code>localhost</code>, among them the Python, TypeScript and Kotlin SDKs. Then a page of another program on your computer may call your server. Our programs accept only their own port.</p>
+
+<h2>Test your own server in a minute</h2>
+<p>Save this as <code>check.sh</code>. It only sends requests to <code>127.0.0.1</code>:</p>
+{code(r'''# sh check.sh PORT [PATH [more arguments for curl]]
+port=$1 path=${2:-/}
+shift; [ $# -gt 0 ] && shift
+
+try() {
+  want=$1 what=$2; shift 2
+  got=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$@" "http://127.0.0.1:$port$path")
+  echo "$got, expected $want: $what"
+}
+
+try "your own answer" "a program on this computer" "$@"
+try "your own answer" "your own page" "$@" -H "Origin: http://127.0.0.1:$port" -H "Sec-Fetch-Site: same-origin"
+try 403 "DNS rebinding" "$@" -H "Host: evil.example:$port"
+try 403 "DNS rebinding, with Origin" "$@" -H "Host: evil.example:$port" -H "Origin: http://evil.example:$port"
+try 403 "another website" "$@" -H "Origin: https://evil.example"
+try 403 "a name that starts like yours" "$@" -H "Origin: http://localhost.evil.example:$port"
+try 403 "another port of localhost" "$@" -H "Origin: http://localhost:1"
+try 403 "a sandboxed frame" "$@" -H "Origin: null"
+try 403 "a link or an image, without Origin" "$@" -H "Sec-Fetch-Site: cross-site"
+try 403 "a preflight of another website" "$@" -X OPTIONS -H "Origin: https://evil.example" -H "Access-Control-Request-Method: POST"
+try 403 "a WebSocket of another website" -H "Origin: https://evil.example" -H "Connection: Upgrade" -H "Upgrade: websocket" \
+  -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+try 400 "no Host" "$@" -H "Host:"''')}
+<p>For a dashboard run the first line. For an MCP server, run the second one with your own path:</p>
+{code(r'''sh check.sh 8080
+sh check.sh 8080 /mcp -X POST -H "Content-Type: application/json" -d '{}' ''')}
+<p>Each line shows the status that came back and the one that is right. Our two servers give this, for both commands:</p>
+{code(r'''200, expected your own answer: a program on this computer
+200, expected your own answer: your own page
+403, expected 403: DNS rebinding
+403, expected 403: DNS rebinding, with Origin
+403, expected 403: another website
+403, expected 403: a name that starts like yours
+403, expected 403: another port of localhost
+403, expected 403: a sandboxed frame
+403, expected 403: a link or an image, without Origin
+403, expected 403: a preflight of another website
+403, expected 403: a WebSocket of another website
+400, expected 400: no Host''')}
+<ul>
+  <li><strong>The first two lines</strong> show your server's own answer. That can also be <code>400</code>, <code>401</code>, <code>404</code> or <code>405</code>. If it is <code>403</code> in both, the script says nothing about your check, because your server refuses everything.</li>
+  <li><strong><code>421</code> in place of <code>403</code></strong> for a wrong <code>Host</code> is fine too.</li>
+  <li><strong>Another status where <code>403</code> is expected</strong> means that your check did not stop the request. If your server asks for a token, add <code>-H "Authorization: Bearer ..."</code> to the command, or you see only <code>401</code>.</li>
+  <li><strong><code>000</code></strong> means that there was no answer. Is the port right?</li>
+</ul>
+<p>Then look at the address that the server listens on. This works on macOS, and on Linux if <code>lsof</code> is installed:</p>
+{code(r'''lsof -nP -iTCP:8080 -sTCP:LISTEN''')}
+<p>It should say <code>127.0.0.1:8080</code> or <code>[::1]:8080</code>, and not <code>*:8080</code>.</p>
+
+<h2>With a proved library in Rattle</h2>
+<p><a href="https://github.com/anthropics/rattle">Rattle</a> is a language whose compiler checks proofs about your code. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library <a href="{CORE}/tree/v0.25.0/localgate">localgate</a> is in Core from version 0.25.0. This is a whole program:</p>
+{code(r'''#![total]
+
+use stack_localgate::{Refusal, Request, admit, local};
+
+ghost { use Rattle.stack_localgate.specs as gate };
+ghost { from Rattle.stack_localgate.specs.Lemmas.Local use local_policy };
+
+/// The status for a request to the server on this port, where 200 means to go on. Proved from the contract of `admit`.
+fn status(port: u16, request: &Request<'_>) -> u16
+    ensures admitted { result ≡ 200 → gate.Admitted (local_policy port) request.now }
+    ensures complete { gate.Admitted (local_policy port) request.now → result ≡ 200 }
+    ensures refused { (why : _) → gate.Reason why (local_policy port) request.now → result ≡ specs.answer why }
+{
+    match admit(&local(port), request) {
+        Ok(()) => 200, // Go on.
+        Err(Refusal::NoHost) => 400,
+        Err(Refusal::ManyHosts) => 400,
+        // Your own mistake, such as port 0.
+        Err(Refusal::BadPolicy) => 500,
+        Err(_) => 403,
+    }
+}
+
+fn main() -> u8 {
+    let own = status(8080, &Request { hosts: &[b"localhost:8080"], origins: &[], sites: &[] });
+    let rebound = status(8080, &Request { hosts: &[b"evil.example:8080"], origins: &[b"http://evil.example:8080"], sites: &[] });
+    if own == 200 && rebound == 403 { 0 } else { 1 }
+}''')}
+<p>The lines with <code>ensures</code> are the contract. The table <code>specs.answer</code> and the proof are in <a href="{CORE}/tree/v0.25.0/localgate/tests">the tests of localgate</a>, in <code>specs/Lib.antt</code> and <code>proofs/Lib.antt</code>. Copy both, and in the proof write the name of your program in place of <code>localgate_vectors</code>. Without the contract, the function runs too, and then nothing is proved about your own code.</p>
+<p>Your server has to give the library every value of the three headers, one item for each line of the request. For other names or other pages, write a <code>Policy</code> in place of <code>local(port)</code>.</p>
+
+<h2>What the proof says</h2>
+<p>For every port and every request, and not only for the ones that we tried:</p>
+<ul>
+  <li><strong><code>admitted</code>:</strong> if the status is 200, then the request is admitted by our <a href="{CORE}/blob/v0.25.0/localgate/specs/Defs.antt">written definition</a>. There is one <code>Host</code>, and it is one of the three names with this port. The <code>Origin</code> is one of the three too, or it is missing and <code>Sec-Fetch-Site</code> does not speak against it.</li>
+  <li><strong><code>complete</code>:</strong> each request that is admitted gets 200. So the function does not refuse a good one.</li>
+  <li><strong><code>refused</code>:</strong> each reason gets its status from the table, 400, 403 or 500.</li>
+</ul>
+<p>We let a wrong <code>Host</code> through on purpose, and the prover refused the program. For the listing above we ran the quick check of the proofs, which Rattle calls a trial, and it passed. We have not run a full build of this listing alone.</p>
+
+<h2>What the proof does not say</h2>
+<ul>
+  <li><strong>Nothing about your server.</strong> That it asks <code>status</code> first, for each request, and passes the headers on unchanged, is up to you. So are the address that it listens on and the token.</li>
+  <li><strong>Nothing about browsers.</strong> What they send is tested and not proved. <a href="{CORE}/blob/v0.25.0/localgate/README.md#check-the-examples">We tried</a> Chrome for Testing 156 and Firefox 161 with pages of other sites, of other ports and after rebinding. None of their requests was admitted to the three names. We did not try Safari or phones.</li>
+  <li><strong>Nothing about the two programs in Python and Node.js.</strong> They are tested against the model, and not proved.</li>
+</ul>
+<p>We attacked the library before its release, with 103 wrong programs and definitions. The prover refused 94. Of the 9 that it accepted, 5 passed an example whose contract said too little, 3 were wrong definitions with code that agreed, and 1 was harmless. The first 8 are fixed. <a href="{CORE}/blob/v0.25.0/docs/contract-attacks/round-16.md">The report</a> also has the mistakes in our own advice, such as the proxy and the login above. No independent review. Rattle is a research toolchain, and nobody has audited the library.</p>""",
     ),
     dict(
         slug="encrypt-with-aes-gcm-in-proved-code",
@@ -1900,7 +2278,7 @@ pub ruleset default_tactic = (with_elements)""")}
 
 <h2>The key, at registration</h2>
 <p>Core's <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> library checks a whole registration, by section 7.1 of the standard, and returns the key, the credential id and the sign count to store. Ask the browser for the attestation <code>none</code>, which is the default. Every other format is refused. A few authenticators attest for themselves even so, and <a href="{CORE}/tree/v{CORE_VERSION}/attest">attest</a> checks those. With <code>none</code> no signature is checked at registration, so only the first login shows that the user has the private key. The sender chooses the format, so this is true of every registration on a server that accepts <code>none</code>.</p>
-<p>If you allow Ed25519, refuse a new key if <code>stack_ed25519::has_small_order</code> is true for it. For those few keys anyone can write a signature, so anyone could log in. The standard does not ask for this, and <code>enroll</code> does not do it. <code>attest</code> does.</p>
+<p>If you allow Ed25519, refuse a new key if <code>stack_ed25519::has_small_order</code> is true for it. For those few keys anyone can write a signature, so anyone could log in. The standard does not ask for this. <code>enroll</code> refuses such a key since Core 0.25.0, and so does <code>attest</code>. If you stored Ed25519 keys with an older version, go through them once and remove those for which it is true.</p>
 <p>If you check registrations with other code, you can read the key alone:</p>
 <p>A new passkey comes with its public key in a form called COSE. <code>decode_cose_key</code> reads two kinds: ES256 on P-256, which has 77 bytes, and EdDSA with Ed25519, which has 42. Every other kind, another order of the fields and extra bytes are refused. A P-256 key also has to be a point of the curve.</p>
 <p>Cut the key out of the authenticator data of the registration first. By <a href="https://www.w3.org/TR/webauthn-3/#sctn-attested-credential-data">section 6.5.1</a>, bytes 53 and 54, counted from 0, are the length of the credential id, with the high byte first. The id starts at byte 55, and the key follows it. The browser's <code>getPublicKey()</code> gives another form, which is refused.</p>
@@ -2525,14 +2903,14 @@ age -d -i key.txt hello.age""")}
     dict(
         slug="can-a-proved-program-still-be-wrong",
         question="Can a proved program still be wrong?",
-        summary="Yes, if its contract says too little. We tried 1,454 wrong programs on our own contracts, and 238 were accepted.",
-        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 1,454 wrong programs "
-                "on the contracts of our own libraries, in fourteen rounds. The prover refused 1,216 and accepted 238. None of the 238 was a bug in our libraries."),
+        summary="Yes, if its contract says too little. We tried 1,691 wrong programs on our own contracts, and 268 were accepted.",
+        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 1,691 wrong programs "
+                "on the contracts of our own libraries, in sixteen rounds. The prover refused 1,423 and accepted 268. None of the 268 was a bug in our libraries."),
         body=f"""<h2>An example</h2>
 <p>A function that reads messages from a stream returns a status, and callers compare it with public constants such as <code>NEED_MORE</code> and <code>TRUNCATED</code>. The contract said what the numbers 0 to 5 mean. It did not say which constant has which number. With those two constants swapped, every proof still passed, and a caller would wait forever on a stream that was cut off.</p>
 <p>One more clause fixed it. The swapped version is refused now.</p>
 
-<h2>What the 238 were</h2>
+<h2>What the 268 were</h2>
 <p>The first round had 171 programs, and 13 were accepted:</p>
 <ul>
   <li><strong>Constants without a value in the contract:</strong> 3, all fixed.</li>
@@ -2579,6 +2957,12 @@ age -d -i key.txt hello.age""")}
   <li><strong>A wrong definition, with code that makes the same mistake:</strong> 22. In one, the metadata address of the clouds, 169.254.169.254, counted as reachable from everywhere. New lemmas refuse all of them now.</li>
   <li><strong>Things that do no harm to the result:</strong> 13. These stay open.</li>
 </ul>
+<p>The fifteenth and sixteenth rounds were on the checks of a login server and on a gate for servers on your own computer, before their release. They had 237 programs, and 30 were accepted:</p>
+<ul>
+  <li><strong>A wrong definition, with code that makes the same mistake:</strong> 15. In one, the address 0.0.0.0 counted as a name of the local server. New lemmas refuse all of them now.</li>
+  <li><strong>An example whose contract said too little:</strong> 6, all fixed. One took a weak way to prove a login for the strong one.</li>
+  <li><strong>Things that do no harm to the result:</strong> 9. These stay open.</li>
+</ul>
 
 <h2>When the contract is right and the standard is not enough</h2>
 <p>The finding that mattered most was not in any contract. Eight public keys of Ed25519 are so weak that anyone can write a signature for them. RFC 8032 does not refuse them, so our definition did not either, and the code was proved to do exactly that. The minisign program does refuse them. Since Core 0.18.0, so do our libraries for minisign and PASETO.</p>
@@ -2588,6 +2972,7 @@ age -d -i key.txt hello.age""")}
 <p>In the tenth round we found a warning that was false. Our library for HPKE wants fresh random bytes for each message, and its README said that with AES-GCM others can make messages if you use the same bytes twice. With ChaCha20-Poly1305 they can too. We made 200 such messages, and the library opened all of them. A reader could have taken the wrong one of the two for safe. We corrected it before the release.</p>
 <p>In the twelfth round it was our advice again. A passkey can sign its own registration, which shows that the sender has the private key. Our draft told servers to accept registrations without such a signature too. But the sender chooses which kind to send, so somebody without the key just leaves the signature out. We tried it, and it worked. The README now says that a server which accepts both has only the protection of the weaker one. The same round registered one of those eight weak keys and then logged in 200 times with one signature. The new library refuses them.</p>
 <p>In the fourteenth round it was a promise. The README of our library for web addresses said that the host that you check is the host that another program connects to. We gave the addresses that it accepts to 34 readers in nine languages. None found another host that exists, but three lost or spoiled some of the names. The README now says to hand on the address that you checked, and not the text. <a href="../fetch-a-user-url-without-ssrf/">A guide</a> shows how.</p>
+<p>In the sixteenth round it was something that we had not said. Our library for local servers looks at the <code>Host</code> header, and nginx replaces that header unless you tell it not to. Behind such a proxy the proof still holds, and the check finds nothing. <a href="../protect-a-localhost-mcp-server/">A guide</a> has this and the other mistakes.</p>
 <p>So compare your definition with what the programs that people use really refuse, and not only with the standard.</p>
 
 <h2>Try it on your own code</h2>
@@ -2597,7 +2982,7 @@ age -d -i key.txt hello.age""")}
   <li>Put that program under the same contract and run the prover.</li>
   <li>If it passes, add a clause. Then check that the wrong program is refused and the real one still passes.</li>
 </ol>
-<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all fourteen rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all sixteen rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
     ),
 ]
 
@@ -2673,7 +3058,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): seventy-seven libraries built with their proofs",
+              f"- [Core]({CORE}): seventy-nine libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)

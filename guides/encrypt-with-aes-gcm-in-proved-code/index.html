@@ -43,7 +43,7 @@
 <h2>Is it the right one for you?</h2>
 <ul>
   <li><strong>Use it</strong> if a file format, a protocol or a partner asks for AES-GCM.</li>
-  <li><strong>Use Core's <a href="https://github.com/rattle-stack/core/tree/v0.24.0/aead">aead</a></strong> if both sides are yours. It is ChaCha20-Poly1305, and its <code>seal</code> and <code>open</code> take the same arguments. It is made for plain code, so it is faster here. The rule about the nonce below is the same.</li>
+  <li><strong>Use Core's <a href="https://github.com/rattle-stack/core/tree/v0.25.0/aead">aead</a></strong> if both sides are yours. It is ChaCha20-Poly1305, and its <code>seal</code> and <code>open</code> take the same arguments. It is made for plain code, so it is faster here. The rule about the nonce below is the same.</li>
   <li><strong>Use neither for a lot of data.</strong> Many processors have instructions for AES, and this library does not use them.</li>
 </ul>
 <p>We measured this on one machine, a Mac that translates programs for x86-64, so take the numbers as a rough guide. To encrypt 4 MiB four times took 3.8 seconds with aesgcm and 0.1 seconds with aead. OpenSSL uses the AES instructions, and its own speed test gave about 3.6 GB per second for AES-256-GCM in the same place.</p>
@@ -195,7 +195,7 @@ fn main() -&gt; u8 {
   <li><strong><code>no</code>:</strong> if the result is false, no message fits. So a right ciphertext is never refused.</li>
   <li><strong><code>kept</code>:</strong> after false, <code>data</code> is still the ciphertext that arrived. You do not get text that failed the check.</li>
 </ul>
-<p>Core also has a proof that what <code>GCM-AE</code> makes opens to the same message. It is the lemma <code>open-seal</code> in <a href="https://github.com/rattle-stack/core/blob/v0.24.0/aesgcm/lemmas/RoundTrip.antt">RoundTrip</a>.</p>
+<p>Core also has a proof that what <code>GCM-AE</code> makes opens to the same message. It is the lemma <code>open-seal</code> in <a href="https://github.com/rattle-stack/core/blob/v0.25.0/aesgcm/lemmas/RoundTrip.antt">RoundTrip</a>.</p>
 
 <h2>Try it</h2>
 <p>This key and this nonce are only for the test. Make a real key with <code>head -c 32 /dev/urandom &gt; key</code>.</p>
@@ -290,12 +290,12 @@ fn random_nonce() -&gt; Option&lt;[u8; 12]&gt; {
 <p>In each round, AES replaces every byte by another one. The rule for that is called the S-box. The simple way to program it is a table with 256 entries: look up the byte, and take the entry.</p>
 <p>The problem is the time. Which entry the program reads depends on the secret key. A processor keeps memory that it used a short time ago in a small, fast store, the cache. So some entries come faster than others, and the time says something about the key. In 2005 Daniel J. Bernstein <a href="https://cr.yp.to/antiforgery/cachetiming-20050414.pdf">found a whole AES key</a> in this way.</p>
 <p>This library has no table. It computes each new byte with the formula behind the S-box. The steps are the same for every byte, and no memory address depends on it. That is why it is slow. The instructions for AES in a processor need no table either, and they are fast.</p>
-<p>The proofs do not cover this, so there is a <a href="https://github.com/rattle-stack/core/tree/v0.24.0/timing">timing test</a>. It runs a compiled program with six secrets, and compares every instruction address and every memory address. They have to be the same. We also made five versions of the library that leak, one of them with a table, and the test caught all five.</p>
+<p>The proofs do not cover this, so there is a <a href="https://github.com/rattle-stack/core/tree/v0.25.0/timing">timing test</a>. It runs a compiled program with six secrets, and compares every instruction address and every memory address. They have to be the same. We also made five versions of the library that leak, one of them with a table, and the test caught all five.</p>
 <p>It is a test and no proof. It covers one build for x86-64, the six secrets and the lengths that ran. It does not see everything that takes time in a real processor, and it says nothing about power use.</p>
 
 <h2>What it does not do</h2>
 <ul>
-  <li><strong>It makes no keys and no nonces.</strong> A password is not a key. Put it through <a href="https://github.com/rattle-stack/core/tree/v0.24.0/argon2">argon2</a> first.</li>
+  <li><strong>It makes no keys and no nonces.</strong> A password is not a key. Put it through <a href="https://github.com/rattle-stack/core/tree/v0.25.0/argon2">argon2</a> first.</li>
   <li><strong>It does not stop replays.</strong> The same sealed message opens as often as it arrives. Put a message number in the header, and check it.</li>
   <li><strong>It does not hide the length</strong> of the message, or the header.</li>
   <li><strong>It does not bind a message to one key.</strong> A sender can make one ciphertext that opens under two different keys.</li>
@@ -305,13 +305,13 @@ fn random_nonce() -&gt; Option&lt;[u8; 12]&gt; {
 </ul>
 
 <h2>What is proved, and what is not</h2>
-<p>For every input, the functions return what a <a href="https://github.com/rattle-stack/core/blob/v0.24.0/aesgcm/specs/Defs.antt">written definition</a> says, and they cannot panic. The definition follows FIPS 197 for AES and SP 800-38D for GCM, with their names and section numbers. These things are not proved:</p>
+<p>For every input, the functions return what a <a href="https://github.com/rattle-stack/core/blob/v0.25.0/aesgcm/specs/Defs.antt">written definition</a> says, and they cannot panic. The definition follows FIPS 197 for AES and SP 800-38D for GCM, with their names and section numbers. These things are not proved:</p>
 <ul>
   <li><strong>Security.</strong> That nobody can read or forge a message without the key is an assumption about AES and GCM.</li>
   <li><strong>That the definition fits the standards.</strong> The tests have published examples of both, and 133 tests from Wycheproof, a collection of known attacks and edge cases.</li>
   <li><strong>Timing,</strong> as said above.</li>
 </ul>
-<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.24.0/aesgcm">page</a> has every contract and every limit.</p>
+<p>Rattle is a research toolchain, and nobody has audited the library. Its <a href="https://github.com/rattle-stack/core/tree/v0.25.0/aesgcm">page</a> has every contract and every limit.</p>
     </div>
   </main>
   <footer>

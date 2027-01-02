@@ -53,6 +53,7 @@ rattle-stack new packets --with core-binary@0.24.0</code></pre>
 <h2>In any MCP client</h2>
 <pre><code>uvx --with &quot;rattle-init[mcp]==0.21.0&quot; rattle-init@0.21.0 mcp --root /path/to/project</code></pre>
 <p>The server offers ten read-only tools over stdio: search Core or a saved copy of the directory, describe a package, explain why a dependency is present, list and compare contracts, compare two releases, check a state machine and read proof goals from a compiler log. It never builds, installs or edits. Its name in the MCP Registry is <code>io.github.rattle-stack/rattlestack</code>. The <a href="https://github.com/rattle-stack/tools/blob/main/init/MCP.md">MCP guide</a> has the Codex and VS Code settings.</p>
+<p>Over stdio there is no port that a website could reach. If you write a server that speaks HTTP, <a href="../protect-a-localhost-mcp-server/">protect it from websites</a>.</p>
 
 <h2>In an existing project</h2>
 <p>Add two lines to your own <code>AGENTS.md</code> or <code>CLAUDE.md</code>.</p>

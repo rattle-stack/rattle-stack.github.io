@@ -58,16 +58,16 @@ let ok = combine(&amp;[1, 2, 7], &amp;rows, &amp;mut secret_again);</code></pre>
   <li><strong>Enough shares work.</strong> For every threshold k and every secret, any k or more shares from different points give the secret back.</li>
   <li><strong>Fewer say nothing.</strong> Take any k - 1 points and any bytes as the shares there. For every secret of that length, exactly one list of random bytes gives those shares. So whoever holds k - 1 shares can't rule out a single secret.</li>
 </ul>
-<p>Most proofs about cryptography show that code follows a standard. This one is about secrecy, and it holds against any amount of computing power. The <a href="https://github.com/rattle-stack/core/blob/v0.24.0/shamir/lemmas/Secrecy.antt">theorem is called <code>perfect-secrecy</code></a>.</p>
+<p>Most proofs about cryptography show that code follows a standard. This one is about secrecy, and it holds against any amount of computing power. The <a href="https://github.com/rattle-stack/core/blob/v0.25.0/shamir/lemmas/Secrecy.antt">theorem is called <code>perfect-secrecy</code></a>.</p>
 
 <h2>What is not proved</h2>
 <ul>
   <li><strong>The random bytes.</strong> They must be uniform, independent, secret and used once. No contract can check that. With predictable bytes, one share gives the secret away.</li>
   <li><strong>The step to probabilities.</strong> The theorem counts the lists of random bytes. That equal counts mean equal chances is the usual argument, and it is not written in the proof.</li>
   <li><strong>Wrong shares.</strong> If a share is damaged, or too few are joined, <code>combine</code> gives some other bytes and no error. Keep a hash or a tag with the secret.</li>
-  <li><strong>Timing and memory.</strong> A <a href="https://github.com/rattle-stack/core/tree/v0.24.0/timing">test</a> compares the compiled steps for six secrets. Nothing erases copies of the secret.</li>
+  <li><strong>Timing and memory.</strong> A <a href="https://github.com/rattle-stack/core/tree/v0.25.0/timing">test</a> compares the compiled steps for six secrets. Nothing erases copies of the secret.</li>
 </ul>
-<p>Nobody has audited the library. Do not protect real secrets with it. Its <a href="https://github.com/rattle-stack/core/tree/v0.24.0/shamir">page</a> has every contract.</p>
+<p>Nobody has audited the library. Do not protect real secrets with it. Its <a href="https://github.com/rattle-stack/core/tree/v0.25.0/shamir">page</a> has every contract.</p>
     </div>
   </main>
   <footer>
