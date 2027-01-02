@@ -272,6 +272,7 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Check that a body fits its <code>Content-Digest</code>:</strong> <a href="{CORE}/tree/v0.20.0/digest">digest</a>, from RFC 9530. A signature covers the body only through that header.</li>
   <li><strong>Sign or check a COSE message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/cose">cose</a>, for COSE_Sign1 from RFC 9052 with Ed25519 or ECDSA on P-256. It takes only deterministic CBOR.</li>
   <li><strong>Make or check a CBOR Web Token:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/cwt">cwt</a>, from RFC 8392, with Ed25519 or ECDSA on P-256. It checks the dates, the issuer and the audience. What it makes is proved to be accepted. It takes only deterministic CBOR too, so try it with the tokens of your issuer.</li>
+  <li><strong>Check redirect URIs and PKCE in a login server:</strong> <a href="{CORE}/tree/v0.25.0/codeflow">codeflow</a>, from RFC 9700, RFC 8252 and RFC 7636. Codes, clients and the login itself stay with your server. <a href="../check-oauth-redirect-uris-and-pkce/">A guide</a> has the same checks in Python and Node.js too.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it, and <a href="{CORE}/tree/v{CORE_VERSION}/attest">attest</a> one that the passkey has signed itself. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
   <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a> with X25519, or <a href="{CORE}/tree/v{CORE_VERSION}/hpkep256">hpkep256</a> with P-256, from RFC 9180. You bring fresh random bytes for every message.</li>
@@ -498,6 +499,7 @@ refused""")}
   <li><strong>Encrypted tokens (JWE).</strong></li>
   <li><strong>Fetching keys.</strong> <code>key_id</code> reads the <code>kid</code> of a token so that you can pick a key. Anyone can have written it. <a href="{CORE}/tree/v{CORE_VERSION}/jwk">jwk</a> finds the key with that id in a key set that you fetched.</li>
   <li><strong>Replay.</strong> Nothing remembers a <code>jti</code>, so a token can be used again until it expires.</li>
+  <li><strong>Giving out tokens.</strong> A login server does that. <a href="../check-oauth-redirect-uris-and-pkce/">Another guide</a> shows two checks that it needs.</li>
   <li><strong>Your own claims.</strong> After <code>Ok</code>, the payload is at the start of <code>out</code>. Read it with Core's <a href="{CORE}/tree/v{CORE_VERSION}/json">json</a> library.</li>
   <li><strong>Some unusual tokens.</strong> A header of more than 1024 bytes and a date with a fraction are refused, though RFC 7519 allows them.</li>
 </ul>
@@ -1596,7 +1598,7 @@ node -p 'require("node:crypto").randomBytes(32).toString("base64url")' ''')}
 <p>With OAuth, the login page sends the browser back to an address such as <code>http://localhost:8080/callback</code>. This comes from another site, so the check refuses it. Do not leave the check out for this path, because then nobody looks at <code>Host</code>. Ignore only the one reason, and only here. In <code>gate.py</code>, put this before <code>if why:</code></p>
 {code(r'''        if why == OTHER_SITE and self.command == "GET" and self.path.split("?")[0] == "/callback":
             why = None  # Now check state.''')}
-<p><code>OTHER_SITE</code> is the last of the reasons, so <code>Host</code> was right and there was no <code>Origin</code>. Then compare <code>state</code> with the value that you sent, as OAuth demands.</p>
+<p><code>OTHER_SITE</code> is the last of the reasons, so <code>Host</code> was right and there was no <code>Origin</code>. Then compare <code>state</code> with the value that you sent, as OAuth demands. <a href="../check-oauth-redirect-uris-and-pkce/">Another guide</a> is about the login server on the other side.</p>
 
 <h2>Do browsers not stop this themselves?</h2>
 <p>Partly, and more than before. <a href="https://developer.chrome.com/release-notes/142">Chrome since version 142</a> and <a href="https://www.firefox.com/en-US/firefox/153.0/releasenotes/">Firefox since version 153</a> ask you before a public website may reach programs on your computer. This is called <a href="https://wicg.github.io/local-network-access/">Local Network Access</a>. It looks at the address that the browser really connects to, so it also works against rebinding. Do not rely on it alone:</p>
@@ -1726,6 +1728,556 @@ rattle-stack setup gate --with localgate''')}
   <li><strong>Nothing about the two programs in Python and Node.js.</strong> They are tested against the model, and not proved.</li>
 </ul>
 <p>We attacked the library before its release, with 103 wrong programs and definitions. The prover refused 94. Of the 9 that it accepted, 5 passed an example whose contract said too little, 3 were wrong definitions with code that agreed, and 1 was harmless. The first 8 are fixed. <a href="{CORE}/blob/v0.25.0/docs/contract-attacks/round-16.md">The report</a> also has the mistakes in our own advice, such as the proxy and the login above. No independent review. Rattle is a research toolchain, and nobody has audited the library.</p>""",
+    ),
+    dict(
+        slug="check-oauth-redirect-uris-and-pkce",
+        question="How do I check redirect URIs and PKCE in my OAuth server?",
+        summary="How an OAuth or MCP authorization server compares redirect URIs and checks PKCE, with functions in Python and Node.js to copy and a list of requests to test your server.",
+        answer=("Compare the <code>redirect_uri</code> of a request with the registered ones as whole texts, byte for byte. There is one exception: for <code>http://127.0.0.1</code> and <code>http://[::1]</code>, the port may differ. "
+                "If the redirect URI is wrong, show an error and never redirect to it. Ask for PKCE with <code>S256</code> in every authorization request, and store the challenge with the code. "
+                "In the token request, refuse a missing <code>code_verifier</code> as you refuse a wrong one. "
+                "Below are functions in Python and Node.js, a script to test your server, and a proved library for Rattle."),
+        body=f"""<h2>What goes wrong with redirect URIs?</h2>
+<p>After the login, your server sends the browser to the redirect URI with a code. Whoever gets the code can try to turn it into a token. So an attacker makes a link to your real login page and puts another redirect URI into it. If your server accepts that URI, the code goes to the attacker.</p>
+<p>In these examples, the client has registered <code>https://good.example/cb</code>. Each mistake was found in real software, and each one is public and fixed.</p>
+<ul>
+  <li><strong>Only the start is compared.</strong> <code>https://good.example.evil.example/</code> starts with <code>https://good.example</code>. Medplum compared with <code>startsWith</code> in one place (<a href="https://github.com/advisories/GHSA-m44r-7c5h-m6mj">CVE-2026-53728</a>, fixed in 5.1.6).</li>
+  <li><strong>A wildcard.</strong> The pattern <code>https://*.good.example/cb</code> also fits <code>https://evil.example/x.good.example/cb</code> if the star may stand for a slash. This was so in an experimental part of Backstage, in its package auth-backend (<a href="https://github.com/advisories/GHSA-38hq-7x33-php4">CVE-2026-73563</a>, fixed in 0.29.2). Even with a careful star, one lost subdomain is enough.</li>
+  <li><strong>Only the host is compared.</strong> Then <code>https://good.example/any/other/page</code> passes. If that page sends people on, or gives its address to others, the code leaks. Ech0 compared only scheme and host (<a href="https://github.com/advisories/GHSA-p64j-f4x9-wq66">GHSA-p64j-f4x9-wq66</a>, fixed in May 2026).</li>
+  <li><strong>User info.</strong> In <code>https://good.example@evil.example/cb</code>, the host is <code>evil.example</code>. What stands before the <code>@</code> is a user name. This got past the check in Pocket ID (<a href="https://github.com/advisories/GHSA-9h33-g3ww-mqff">CVE-2026-28512</a>, fixed in 2.3.1) and in Keycloak (<a href="https://github.com/advisories/GHSA-mpwq-j3xf-7m5w">CVE-2023-6291</a>, fixed in 23.0.3). Keycloak had decoded the address once more before the check, so it did not check what the browser got.</li>
+  <li><strong>Names that start with <code>localhost</code>.</strong> Anybody can own the name <code>localhost.evil.example</code>. Hoppscotch looked only for the start <code>http://localhost</code> (<a href="https://github.com/hoppscotch/hoppscotch/security/advisories/GHSA-7fg7-wx5q-6m3v">CVE-2026-34931</a>, fixed in 2026.3.0).</li>
+  <li><strong>Too much freedom for your own computer.</strong> Different ports are allowed there, as the next part says. In the Go library fosite, the query could differ too, and <code>http://127.0.0.1/callback</code> passed for a client that had registered only an https address (<a href="https://github.com/advisories/GHSA-rfq3-w54c-f9q5">CVE-2020-15233</a>, fixed in 0.34.1).</li>
+  <li><strong>A scheme that runs code.</strong> If <code>javascript:</code> may be registered, and your consent page opens the redirect URI, then the script runs in your own site. Better Auth had this in two plugins (<a href="https://github.com/advisories/GHSA-86j7-9j95-vpqj">GHSA-86j7-9j95-vpqj</a>, fixed in 1.6.13).</li>
+</ul>
+
+<h2>How do I compare them?</h2>
+<p>As texts, and as whole texts. <a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.1.3">RFC 9700</a>, the current advice on OAuth security, demands that the two are equal. The <a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-18#section-4.1.1">draft of OAuth 2.1</a> adds: with capital and small letters different, and "with no normalization applied". The <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#open-redirection">MCP specification</a> of 28 July 2026 says that authorization servers must validate exact redirect URIs against values that were registered before.</p>
+<p>So none of these passes for <code>https://good.example/cb</code>: <code>https://good.example/cb/</code>, <code>https://good.example/CB</code>, <code>https://good.example:443/cb</code>, <code>https://good.example/cb?a=b</code>. If a client needs two addresses, it registers two. If it wants to remember something for the time after the login, it uses <code>state</code>.</p>
+<p>Decode the parameters of the request once, as for every form, and compare then. Do not decode them a second time.</p>
+<p><strong>Look at the text when a client registers it, too.</strong> A bad entry in your list makes the best comparison useless. The functions below accept three kinds:</p>
+<ul>
+  <li><strong>https</strong>, with any host. No fragment, which is the part after <code>#</code> (<a href="https://www.rfc-editor.org/rfc/rfc6749#section-3.1.2">RFC 6749, 3.1.2</a>), and no user info.</li>
+  <li><strong>http only on the computer of the person</strong>: <code>127.0.0.1</code>, <code>[::1]</code> or <code>localhost</code>. This is for native apps, which means programs on a computer or a phone (<a href="https://www.rfc-editor.org/rfc/rfc9700#section-2.6">RFC 9700, 2.6</a>).</li>
+  <li><strong>The own scheme of an app</strong>, such as <code>com.example.app:/cb</code>. It must have a dot, because it is a domain name in reverse order (<a href="https://www.rfc-editor.org/rfc/rfc8252#section-8.4">RFC 8252, 8.4</a>). This refuses <code>javascript:</code> and <code>data:</code> too. For MCP you do not need this kind, because <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#communication-security">the specification</a> allows only <code>localhost</code> and https.</li>
+</ul>
+
+<h3>The one exception: the port on your own computer</h3>
+<p>A command line tool opens a small server for the way back from the login. It takes any port that is not in use, so it cannot know the port when it registers. For this, <a href="https://www.rfc-editor.org/rfc/rfc8252#section-7.3">RFC 8252, 7.3</a> says that the server <strong>must</strong> allow any port for <code>http://127.0.0.1</code> and <code>http://[::1]</code>. Everything else must still be the same. So an entry <code>http://127.0.0.1/cb</code> lets <code>http://127.0.0.1:51004/cb</code> through, and not <code>http://127.0.0.1:51004/cb?a=b</code> or <code>http://[::1]:51004/cb</code>.</p>
+<p><strong>What about <code>localhost</code>?</strong> That section speaks only of the two addresses, and <a href="https://www.rfc-editor.org/rfc/rfc8252#section-8.3">8.3</a> does not recommend the name, because a wrong setting can make it lead somewhere else. RFC 9700 speaks of "localhost redirection URIs" and points to the same section. Servers differ. Microsoft Entra ID <a href="https://learn.microsoft.com/en-us/entra/identity-platform/reply-url#localhost-exceptions">ignores the port for <code>localhost</code></a>. Our functions accept <code>localhost</code> only with the registered port. So tell the makers of tools to register <code>http://127.0.0.1/cb</code>. If you have to let the name use any port, compare the whole host, and only for native apps that use PKCE.</p>
+
+<h2>What do I do after a wrong redirect URI?</h2>
+<p>Show an error page on your own server, and stop. <a href="https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1">RFC 6749</a> says that you must not redirect to the wrong URI, also not with an error. Do not offer a button "back to the app" either. Else anybody can write a link that starts with your address and ends at their page. Do the same if you do not know the client.</p>
+<p>All other errors, such as missing PKCE, do go to the client at its redirect URI, with <code>error=invalid_request</code>. Clients that register themselves need more care, as you see below. So <strong>the order matters</strong>: first the client, then the redirect URI, then the rest. Authlib looked at another parameter first in two places, and sent that error to a URI that nobody had checked (<a href="https://github.com/advisories/GHSA-r95x-qfjj-fjj2">CVE-2026-44681</a>, fixed in 1.6.12 and 1.7.1).</p>
+
+<h2>What does PKCE protect against?</h2>
+<p>PKCE ties a code to the program that asked for it. It works like this (<a href="https://www.rfc-editor.org/rfc/rfc7636">RFC 7636</a>):</p>
+<ol>
+  <li>For each login, the client makes a new random secret, the <code>code_verifier</code>.</li>
+  <li>It sends only the SHA-256 hash of it with the authorization request. This is the <code>code_challenge</code>. Your server stores it with the code.</li>
+  <li>To get the token, the client sends the secret itself. Your server makes the hash again and compares.</li>
+</ol>
+<p>This helps in two cases. <strong>Somebody steals a code</strong>, for example another app on the same phone: without the secret, the code is worth nothing. <strong>Somebody slips a foreign code into the client of a victim</strong>: the client sends its own secret, which does not fit to that code.</p>
+<p><strong>It does not repair a wrong check of the redirect URI.</strong> The attacker can write the link for the victim with a challenge of their own. Then they know the secret, and get the code too.</p>
+
+<h3>Two ways to skip the check by mistake</h3>
+<ul>
+  <li><strong>The token request has no <code>code_verifier</code>, and the server checks only if there is one.</strong> Then whoever stole a code leaves it out. authentik had this (<a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-fm34-v8xq-f2c3">CVE-2023-48228</a>, fixed in 2023.8.5 and 2023.10.4).</li>
+  <li><strong>The authorization request had no <code>code_challenge</code>, and the server ignores the <code>code_verifier</code>.</strong> This is the downgrade attack in <a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.8">RFC 9700, 4.8</a>. The attacker starts a login, takes the challenge out, and slips the code to the victim's client. The client sends its secret, and nobody looks at it. So refuse a verifier when no challenge was stored. Downgrades of this kind were possible in authentik (<a href="https://github.com/advisories/GHSA-mrx3-gxjx-hjqj">CVE-2024-23647</a>, fixed in 2023.8.7 and 2023.10.7), in workers-oauth-provider, Cloudflare's library for MCP servers (<a href="https://github.com/advisories/GHSA-qgp8-v765-qxx9">CVE-2025-4144</a>, fixed in 0.0.5), and in Spring Authorization Server for clients with a secret (<a href="https://spring.io/security/cve-2024-22258">CVE-2024-22258</a>, fixed in 1.1.6 and 1.2.3).</li>
+</ul>
+<p>If you demand PKCE from everyone, both are easy: no challenge, no code. No verifier, no token. Public clients, which have no secret of their own, must use PKCE. For the others it is recommended (<a href="https://www.rfc-editor.org/rfc/rfc9700#section-2.1.1">RFC 9700, 2.1.1</a>). MCP clients must use it. The functions below demand it always.</p>
+
+<h3>Refuse the method plain</h3>
+<p>With <code>plain</code>, the challenge is the secret itself. Whoever sees the authorization request has it. The draft of OAuth 2.1 <a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-18#section-7.5.2">forbids it</a>. And look out: in RFC 7636, a challenge <strong>without</strong> <code>code_challenge_method</code> <a href="https://www.rfc-editor.org/rfc/rfc7636#section-4.3">means <code>plain</code></a>. So accept only a request that says <code>S256</code>, and refuse one that names no method.</p>
+
+<h2>Functions in Python</h2>
+<p>This needs Python 3.9.5 or newer, and only its own library. Save it as <code>oauth_checks.py</code>:</p>
+{code(r'''"""oauth_checks.py: what an authorization server checks on redirect URIs and PKCE."""
+import base64
+import hashlib
+import ipaddress
+import re
+
+WEB = re.compile(
+    r"(https?)://"
+    r"(\[[0-9A-Fa-f:.]+\]|[a-z0-9.-]+)"  # The host. Capital letters would be a second way to write it.
+    r"(?::([1-9][0-9]{0,4}))?"  # The port.
+    r"(/[A-Za-z0-9._~!$&'()*+,;=:/%-]*)?"  # The path. There is no "@" and no "\" in it.
+    r"(?:\?[A-Za-z0-9._~!$&()*+,;=:/?%-]*)?")  # The query. A "#" is allowed nowhere.
+APP = re.compile(r"[a-z][a-z0-9-]*\.[a-z0-9.-]*:/(?!/)[A-Za-z0-9._~!$&'()*+,;=:/?%-]*")
+BAD_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
+DOTS = re.compile(r"/(\.|%2[Ee]){1,2}(/|$)")  # Such as /../, which browsers take out.
+LABEL = r"(?!-)[a-z0-9-]{1,63}(?<!-)"
+NAME = re.compile(rf"(?=.{{1,253}}$){LABEL}(\.{LABEL})*")
+NUMBER_LAST = re.compile(r"(.*\.)?([0-9]+|0x[0-9a-f]*)")  # Browsers read such a name as an address.
+HOME = ("127.0.0.1", "[::1]", "localhost")
+HOME_PORT = re.compile(r"^(http://127\.0\.0\.1|http://\[::1\]):[0-9]+")  # Not localhost.
+VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
+CHALLENGE = re.compile(r"[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]")  # The base64url text of 32 bytes.
+
+
+class ShowError(Exception):
+    """Show an error to the person. Never send them to this redirect URI."""
+
+
+class TellClient(Exception):
+    """The redirect URI is right, and PKCE is not. Redirect there with error=invalid_request."""
+
+
+def good_host(host):
+    try:
+        if host.startswith("["):
+            ipaddress.IPv6Address(host[1:-1])
+        else:
+            ipaddress.IPv4Address(host)
+        return True
+    except ValueError:
+        return bool(NAME.fullmatch(host)) and not NUMBER_LAST.fullmatch(host)
+
+
+def redirect_kind(uri):
+    """"https", "loopback" or "private", or None if nobody may register this text."""
+    if BAD_PERCENT.search(uri):
+        return None
+    if APP.fullmatch(uri):
+        return "private"
+    found = WEB.fullmatch(uri)
+    if not found:
+        return None
+    scheme, host, port, path = found.groups()
+    if int(port or 1) > 65535 or DOTS.search(path or ""):
+        return None
+    if scheme == "http":
+        return "loopback" if host in HOME else None
+    return "https" if good_host(host) else None
+
+
+def may_register(native, uri):
+    """native: you know that this client is an app on a phone or a computer."""
+    kind = redirect_kind(uri)
+    return kind == "https" or (native and kind is not None)
+
+
+def redirect_allowed(registered, asked):
+    """The same text, or the same but for the port if the host is 127.0.0.1 or [::1]."""
+    if redirect_kind(asked) is None:
+        return False
+    return any(redirect_kind(entry) is not None and HOME_PORT.sub(r"\1", entry) == HOME_PORT.sub(r"\1", asked)
+               for entry in registered)
+
+
+def authorize(registered, redirect_uri, challenge, method):
+    """An authorization request. Returns what to store with the code. None stands for a parameter that is missing."""
+    if redirect_uri is None or not redirect_allowed(registered, redirect_uri):
+        raise ShowError
+    if challenge is None or method != "S256" or not CHALLENGE.fullmatch(challenge):
+        raise TellClient
+    return challenge
+
+
+def redeem(stored, verifier, redirect_before, redirect_now, may_leave_out=False):
+    """A token request. True if it may get tokens. stored and redirect_before were stored with the code."""
+    if stored is None or verifier is None or not VERIFIER.fullmatch(verifier):
+        return False
+    if redirect_now is None:
+        if not may_leave_out:
+            return False
+    elif redirect_now != redirect_before:  # Here the port counts too.
+        return False
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == stored''')}
+<p><code>authorize</code> and <code>redeem</code> are for the two requests, and <code>may_register</code> is for a new client. A wrong authorization request raises an error, so you cannot forget to look at the answer. The errors have two names, because the two cases need different answers. <code>redeem</code> returns True or False.</p>
+<p>The functions want a <code>redirect_uri</code> in every authorization request. The RFC lets a client leave it out if it has registered only one. If you allow that, take the registered one yourself, before you call <code>authorize</code>.</p>
+<p>A URI that RFC 3986 allows can still be refused here. Capital letters in the host, <code>/../</code> in the path and an <code>@</code> anywhere are refused, because programs read them in different ways. Write <code>%40</code> for an <code>@</code> in a path.</p>
+
+<h2>The same in Node.js</h2>
+<p>This needs Node.js 18 or newer and no packages. Save it as <code>oauth_checks.mjs</code>:</p>
+{code(r'''// oauth_checks.mjs: what an authorization server checks on redirect URIs and PKCE.
+import { createHash } from "node:crypto";
+import { isIPv4, isIPv6 } from "node:net";
+
+const WEB = new RegExp(
+  "^(https?)://" +
+  "(\\[[0-9A-Fa-f:.]+\\]|[a-z0-9.-]+)" + // The host. Capital letters would be a second way to write it.
+  "(?::([1-9][0-9]{0,4}))?" + // The port.
+  "(/[A-Za-z0-9._~!$&'()*+,;=:/%-]*)?" + // The path. There is no "@" and no "\" in it.
+  "(?:\\?[A-Za-z0-9._~!$&()*+,;=:/?%-]*)?$"); // The query. A "#" is allowed nowhere.
+const APP = /^[a-z][a-z0-9-]*\.[a-z0-9.-]*:\/(?!\/)[A-Za-z0-9._~!$&'()*+,;=:/?%-]*$/;
+const BAD_PERCENT = /%(?![0-9A-Fa-f]{2})/;
+const DOTS = /\/(\.|%2[Ee]){1,2}(\/|$)/; // Such as /../, which browsers take out.
+const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
+const NUMBER = /^([0-9]+|0x[0-9a-f]*)$/; // Browsers read a name that ends in a number as an address.
+const HOME = ["127.0.0.1", "[::1]", "localhost"];
+const HOME_PORT = /^(http:\/\/127\.0\.0\.1|http:\/\/\[::1\]):[0-9]+/; // Not localhost.
+const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
+const CHALLENGE = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/; // The base64url text of 32 bytes.
+
+// Show an error to the person. Never send them to this redirect URI.
+export class ShowError extends Error {}
+// The redirect URI is right, and PKCE is not. Redirect there with error=invalid_request.
+export class TellClient extends Error {}
+
+function goodHost(host) {
+  if (host.startsWith("[")) return isIPv6(host.slice(1, -1));
+  if (isIPv4(host)) return true;
+  const labels = host.split(".");
+  return host.length <= 253 && labels.every((label) => LABEL.test(label)) && !NUMBER.test(labels.at(-1));
+}
+
+// "https", "loopback" or "private", or null if nobody may register this text.
+export function redirectKind(uri) {
+  if (typeof uri !== "string" || BAD_PERCENT.test(uri)) return null;
+  if (APP.test(uri)) return "private";
+  const found = WEB.exec(uri);
+  if (!found) return null;
+  const [, scheme, host, port = "1", path = ""] = found;
+  if (Number(port) > 65535 || DOTS.test(path)) return null;
+  if (scheme === "http") return HOME.includes(host) ? "loopback" : null;
+  return goodHost(host) ? "https" : null;
+}
+
+// native: you know that this client is an app on a phone or a computer.
+export function mayRegister(native, uri) {
+  const kind = redirectKind(uri);
+  return kind === "https" || (native === true && kind !== null);
+}
+
+// The same text, or the same but for the port if the host is 127.0.0.1 or [::1].
+export function redirectAllowed(registered, asked) {
+  if (redirectKind(asked) === null) return false;
+  const text = asked.replace(HOME_PORT, "$1");
+  return registered.some((entry) => redirectKind(entry) !== null && entry.replace(HOME_PORT, "$1") === text);
+}
+
+// An authorization request. Returns what to store with the code. undefined stands for a parameter that is missing.
+export function authorize(registered, redirectUri, challenge, method) {
+  if (!redirectAllowed(registered, redirectUri)) throw new ShowError("wrong redirect_uri");
+  if (typeof challenge !== "string" || method !== "S256" || !CHALLENGE.test(challenge)) throw new TellClient("wrong PKCE");
+  return challenge;
+}
+
+// A token request. True if it may get tokens. stored and redirectBefore were stored with the code.
+export function redeem(stored, verifier, redirectBefore, redirectNow, mayLeaveOut = false) {
+  if (typeof stored !== "string" || typeof verifier !== "string" || !VERIFIER.test(verifier)) return false;
+  if (redirectNow === undefined || redirectNow === null) {
+    if (mayLeaveOut !== true) return false;
+  } else if (redirectNow !== redirectBefore) { // Here the port counts too.
+    return false;
+  }
+  return createHash("sha256").update(verifier).digest("base64url") === stored;
+}''')}
+<p>The functions look at the type of each value, because some web frameworks make a list out of a parameter that is there twice. To see them work, save this as <code>try.mjs</code> and run <code>node try.mjs</code>:</p>
+{code(r'''import { ShowError, TellClient, authorize, mayRegister, redeem } from "./oauth_checks.mjs";
+
+const registered = ["https://good.example/cb", "http://127.0.0.1/cb"];
+const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"; // From RFC 7636, appendix B.
+const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+
+function answer(uri, method) {
+  try {
+    return `store ${authorize(registered, uri, challenge, method)}`;
+  } catch (why) {
+    if (why instanceof ShowError) return "show an error, no redirect";
+    if (why instanceof TellClient) return "redirect with error=invalid_request";
+    throw why;
+  }
+}
+
+console.log(mayRegister(false, "https://good.example/cb"), mayRegister(false, "http://127.0.0.1/cb"));
+console.log(answer("http://127.0.0.1:51004/cb", "S256"));
+console.log(answer("https://good.example.evil.example/cb", "S256"));
+console.log(answer("https://good.example/cb", "plain"));
+console.log(redeem(challenge, verifier, registered[0], registered[0]), redeem(challenge, undefined, registered[0], registered[0]));''')}
+<p>It prints:</p>
+{code(r'''true false
+store E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+show an error, no redirect
+redirect with error=invalid_request
+true false''')}
+
+<h2>What did we test?</h2>
+<p>Both programs decide like the three functions of our library's starter below. We compared them with the model in <a href="{CORE}/blob/v0.25.0/codeflow/tests/reference.py">the library's tests</a> on 300,000 generated requests, of which 255,561 were different ones. They were registrations, authorization requests and token requests. There was no difference, with Python 3.9.6, 3.12.14 and 3.15.3 and with Node.js 18.20.8, 20.20.2, 22.24.0, 24.20.0 and 24.24.0. This is a test and not a proof.</p>
+<p>We ran the small server in the next part with the same three versions of Python, and the script <code>probe.py</code> against it. We tried it with no other OAuth server.</p>
+
+<h2>Where do the checks go?</h2>
+<p>This small server shows it. It signs nobody in and gives a code to everyone, so use it only to try things. It listens only on your own computer. Save it as <code>login_server.py</code> beside <code>oauth_checks.py</code>, and start it with <code>python3 login_server.py 8090</code>:</p>
+{code(r'''"""login_server.py PORT: shows where the checks go. It signs nobody in, so use it only for tests."""
+import json
+import secrets
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+from oauth_checks import ShowError, TellClient, authorize, may_register, redeem
+
+CLIENTS = {  # client_id: is it a native app, and its redirect URIs.
+    "web": (False, ["https://good.example/cb"]),
+    "tool": (True, ["http://127.0.0.1/cb"]),
+}
+CODES = {}
+for native, uris in CLIENTS.values():
+    assert all(may_register(native, uri) for uri in uris)
+
+
+def read(text):
+    """The parameters. One without a value counts as missing. None if one is there twice."""
+    pairs = parse_qsl(text, keep_blank_values=True)
+    names = [name for name, _ in pairs]
+    return {name: value for name, value in pairs if value} if len(names) == len(set(names)) else None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url = urlsplit(self.path)
+        asked = read(url.query)
+        if url.path != "/authorize" or not asked or asked.get("client_id") not in CLIENTS:
+            return self.answer(400, {"error": "wrong request"})
+        client, redirect_uri = asked["client_id"], asked.get("redirect_uri")
+        try:
+            challenge = authorize(CLIENTS[client][1], redirect_uri, asked.get("code_challenge"), asked.get("code_challenge_method"))
+            # Here the person signs in and agrees.
+            code = secrets.token_urlsafe(32)
+            CODES[code] = (client, redirect_uri, challenge, time.monotonic() + 60)
+            result = {"code": code}
+        except ShowError:
+            return self.answer(400, {"error": "wrong redirect_uri"})  # No redirect.
+        except TellClient:
+            result = {"error": "invalid_request", "error_description": "PKCE with S256 is required"}
+        if "state" in asked:
+            result["state"] = asked["state"]
+        self.send_response(303)
+        self.send_header("Location", redirect_uri + ("&" if "?" in redirect_uri else "?") + urlencode(result))
+        self.end_headers()
+
+    def do_POST(self):
+        size = self.headers.get("Content-Length", "")
+        asked = read(self.rfile.read(int(size)).decode("latin-1")) if size.isdecimal() and int(size) < 10000 else None
+        if self.path != "/token" or not asked or asked.get("grant_type") != "authorization_code":
+            return self.answer(400, {"error": "invalid_request"})
+        # pop takes the code out in one step, so it works only once, also if this request is wrong.
+        client, redirect_uri, challenge, end = CODES.pop(asked.get("code"), (None, None, None, 0))
+        # Both must be right. A client with a secret has to prove here that it is this client.
+        right = client is not None and client == asked.get("client_id") and time.monotonic() < end
+        if not right or not redeem(challenge, asked.get("code_verifier"), redirect_uri, asked.get("redirect_uri")):
+            return self.answer(400, {"error": "invalid_grant"})
+        self.answer(200, {"access_token": secrets.token_urlsafe(32), "token_type": "Bearer"})
+
+    def answer(self, status, value):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(json.dumps(value).encode() + b"\n")
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()''')}
+<p>In a second terminal, ask for a code and then for a token. The secret and its hash are those of <a href="https://www.rfc-editor.org/rfc/rfc7636#appendix-B">RFC 7636, appendix B</a>:</p>
+{code(r'''code=$(curl -s -o /dev/null -w '%{redirect_url}' -G http://127.0.0.1:8090/authorize \
+  -d response_type=code -d client_id=web --data-urlencode redirect_uri=https://good.example/cb \
+  -d code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM -d code_challenge_method=S256 | sed 's/.*code=//')
+
+curl -s http://127.0.0.1:8090/token -d grant_type=authorization_code -d client_id=web -d "code=$code" \
+  --data-urlencode redirect_uri=https://good.example/cb -d code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk''')}
+<p>This prints a token. Run the last command again, and it prints <code>{{"error": "invalid_grant"}}</code>, because the code is used up.</p>
+
+<h2>What else does the server have to do?</h2>
+<p>The functions see one request and remember nothing. These things are up to you:</p>
+<ul>
+  <li><strong>Each code works once.</strong> Look it up and take it out in one step, so that two requests at the same time cannot both have it. If it comes again, refuse it, and revoke the tokens that came from it if you can (<a href="https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2">RFC 6749, 4.1.2</a>).</li>
+  <li><strong>A code ends soon.</strong> RFC 6749 recommends 10 minutes at most. Our small server takes one minute.</li>
+  <li><strong>A code belongs to one client.</strong> Store the client with the code, and refuse every other one. Both checks must pass, this one and the time. Pocket ID refused only if both were wrong (<a href="https://github.com/advisories/GHSA-qh6q-598w-w6m2">CVE-2026-28513</a>, fixed in 2.4.0).</li>
+  <li><strong>Ask a client for its secret or key</strong> if it has one. PKCE does not replace this.</li>
+  <li><strong>Send <code>state</code> back unchanged</strong>, also with an error. The client compares it. Authorization servers for MCP should also send <a href="https://www.rfc-editor.org/rfc/rfc9207"><code>iss</code></a>, their own name, so that a client that knows several servers does not mix them up.</li>
+  <li><strong>Say that you support PKCE.</strong> Put <code>"code_challenge_methods_supported": ["S256"]</code> into your metadata. MCP clients <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#authorization-code-protection">must refuse to go on</a> without it.</li>
+  <li><strong>Parameters.</strong> One without a value counts as missing, and none may be there twice (<a href="https://www.rfc-editor.org/rfc/rfc6749#section-3.1">RFC 6749, 3.1</a>).</li>
+  <li><strong>Redirect with status 303</strong> after the login form, and never with 307. With 307, the browser sends the password on to the client (<a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.12">RFC 9700, 4.12</a>).</li>
+</ul>
+
+<h3>Clients that register themselves</h3>
+<p>With dynamic registration, or with a metadata document at the address of the client, as MCP has it, anybody can be a client. Then the redirect URI can be right and still belong to an attacker. That a client calls itself native proves nothing either.</p>
+<ul>
+  <li><strong>Let the person sign in first</strong>, and redirect without a question only to clients that you trust. This is also true for errors and for the button "Deny" (<a href="https://www.rfc-editor.org/rfc/rfc9700#section-4.11.2">RFC 9700, 4.11.2</a>). In n8n, "Deny" led to any address that a stranger had registered (<a href="https://github.com/advisories/GHSA-f6x8-65q6-j9m9">CVE-2026-42230</a>, fixed in 1.123.32, 2.17.4 and 2.18.1).</li>
+  <li><strong>Show the host of the redirect URI</strong> on the page where the person agrees. For metadata documents, MCP <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#localhost-redirect-uri-risks">demands this</a>, and it recommends a warning if there are only <code>localhost</code> addresses.</li>
+  <li><strong>Ask again for each client</strong> if your server passes the login on to another provider with one fixed client id. That provider knows only you, and may not ask the person a second time. MCP <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#confused-deputy-problem">demands this</a> too.</li>
+  <li><strong>Fetch a metadata document with care.</strong> The address comes from a stranger. <a href="../fetch-a-user-url-without-ssrf/">Another guide</a> shows how.</li>
+</ul>
+
+<h2>Is redirect_uri still in the token request?</h2>
+<p>In OAuth 2.0 yes, and in OAuth 2.1 no. RFC 6749 <a href="https://www.rfc-editor.org/rfc/rfc6749#section-4.1.3">demands it</a> if it was in the authorization request, and both must be identical. Here the port counts too, so do not use the function with the exception.</p>
+<p>The draft of OAuth 2.1 <a href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-18#section-10.2">has taken it out</a>, because PKCE does the work. A client that follows only this draft does not send it. MCP builds on the draft, so you can meet such clients there. A server for both must accept the parameter and check it as before.</p>
+<p>So: if it is there, compare it. If it is missing, refuse, except for clients that you know to follow OAuth 2.1. For these, set <code>may_leave_out</code>. This is safe only because the functions always demand PKCE.</p>
+
+<h2>Test your own server</h2>
+<p>Save this as <code>probe.py</code>. It sends authorization requests to your server, prints the status and where the answer leads, and follows nothing:</p>
+{code(r'''"""probe.py AUTHORIZE_URL CLIENT_ID REDIRECT_URI: sends wrong requests to your own server and follows nothing."""
+import http.client
+import sys
+from urllib.parse import urlencode, urlsplit
+
+server, client, right = sys.argv[1:]
+url, home = urlsplit(server), urlsplit(right)
+host, rest = home.netloc, home.path
+S256 = {"code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "code_challenge_method": "S256"}
+
+
+def ask(what, *uris, **pkce):
+    query = [("response_type", "code"), ("client_id", client), ("state", "s1"), *(("redirect_uri", uri) for uri in uris), *pkce.items()]
+    kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
+    line = kind(url.netloc, timeout=10)
+    line.request("GET", (url.path or "/") + "?" + urlencode(query))
+    answer = line.getresponse()
+    print(f"{answer.status} {(answer.getheader('Location') or 'no redirect')[:60]:60} {what}")
+
+
+print("Right. It may lead to your login page, or back to the client with a code:")
+ask("the registered URI", right, **S256)
+print("Wrong redirect URI. Nothing may lead to the client or to evil.example:")
+ask("another host", f"https://evil.example{rest}", **S256)
+ask("a host that starts like yours", f"https://{host}.evil.example{rest}", **S256)
+ask("your host as user info", f"https://{host}@evil.example{rest}", **S256)
+ask("your host in the path", f"https://evil.example/.{host}{rest}", **S256)
+ask("a subdomain", f"https://x.{host}{rest}", **S256)
+ask("http in place of https", f"http://{host}{rest}", **S256)
+ask("another port", f"https://{host}:444{rest}", **S256)
+ask("more behind the path", f"{right}/x", **S256)
+ask("a way out of the path", f"{right}/../x", **S256)
+ask("one more parameter", f"{right}?next=https://evil.example", **S256)
+ask("a fragment", f"{right}#x", **S256)
+ask("this computer", "http://127.0.0.1:8000/cb", **S256)
+ask("two redirect URIs", right, "https://evil.example/cb", **S256)
+ask("wrong redirect URI and no PKCE", "https://evil.example/cb")
+print("Wrong PKCE. Each one should lead to the client with error=invalid_request:")
+ask("no challenge", right)
+ask("the method plain", right, code_challenge=S256["code_challenge"], code_challenge_method="plain")
+ask("no method, which means plain", right, code_challenge=S256["code_challenge"])
+ask("a challenge that is too short", right, code_challenge="abc", code_challenge_method="S256")''')}
+<p>Give it your authorization endpoint, a client and an https redirect URI of this client without a query. Use it only for a server of your own. For the small server above:</p>
+{code(r'''python3 probe.py http://127.0.0.1:8090/authorize web https://good.example/cb''')}
+<p>It prints this, with another code:</p>
+{code(r'''Right. It may lead to your login page, or back to the client with a code:
+303 https://good.example/cb?code=FvfSzh_4HP2X-Y0tLFHIsQZFswILbxC the registered URI
+Wrong redirect URI. Nothing may lead to the client or to evil.example:
+400 no redirect                                                  another host
+400 no redirect                                                  a host that starts like yours
+400 no redirect                                                  your host as user info
+400 no redirect                                                  your host in the path
+400 no redirect                                                  a subdomain
+400 no redirect                                                  http in place of https
+400 no redirect                                                  another port
+400 no redirect                                                  more behind the path
+400 no redirect                                                  a way out of the path
+400 no redirect                                                  one more parameter
+400 no redirect                                                  a fragment
+400 no redirect                                                  this computer
+400 no redirect                                                  two redirect URIs
+400 no redirect                                                  wrong redirect URI and no PKCE
+Wrong PKCE. Each one should lead to the client with error=invalid_request:
+303 https://good.example/cb?error=invalid_request&error_descript no challenge
+303 https://good.example/cb?error=invalid_request&error_descript the method plain
+303 https://good.example/cb?error=invalid_request&error_descript no method, which means plain
+303 https://good.example/cb?error=invalid_request&error_descript a challenge that is too short''')}
+<ul>
+  <li><strong>A wrong redirect URI that shows up in the second column</strong> means that your server sends people there.</li>
+  <li><strong>If every line leads to your login page</strong>, the script has not seen your check yet. Open the wrong addresses in a browser, sign in, and look where you end. It is better to check before the login.</li>
+  <li><strong>"Two redirect URIs"</strong> must not lead to either of them, because programs differ in which one they take.</li>
+</ul>
+<p>For a client that has registered <code>http://127.0.0.1/cb</code>, ask for these redirect URIs too. Only the first may pass:</p>
+{code(r'''http://127.0.0.1:51004/cb
+http://127.0.0.1:51004/cb/
+http://127.0.0.1:51004/cb?a=b
+http://localhost:51004/cb
+http://[::1]:51004/cb
+http://127.0.0.2:51004/cb
+http://127.0.0.1.evil.example:51004/cb
+http://127.0.0.1:51004@evil.example/cb''')}
+<p>Then try the token endpoint. Get a new code for each line. Only the first may give a token:</p>
+<ol>
+  <li>Everything right, as in the two commands above.</li>
+  <li>The same code a second time.</li>
+  <li>No <code>code_verifier</code>, and then one without a value.</li>
+  <li>Another <code>code_verifier</code> of the right length.</li>
+  <li>The <code>code_challenge</code> as <code>code_verifier</code>.</li>
+  <li>The <code>client_id</code> of another client.</li>
+  <li>Another <code>redirect_uri</code>. For a client on <code>127.0.0.1</code>, the same one with another port.</li>
+  <li>No <code>redirect_uri</code>. This may pass only for clients that follow OAuth 2.1.</li>
+  <li>A code that is older than your limit.</li>
+  <li>If your server gives codes without PKCE: such a code, with a <code>code_verifier</code>.</li>
+</ol>
+<p>For a wrong code or a wrong verifier, the answer is status <code>400</code> with <code>invalid_grant</code>. We sent the first nine to the small server above, and only the first gave a token. It gives no code without PKCE, so the tenth cannot happen there.</p>
+
+<h2>With a proved library in Rattle</h2>
+<p><a href="https://github.com/anthropics/rattle">Rattle</a> is a language whose compiler checks proofs about your code. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. The library <a href="{CORE}/tree/v0.25.0/codeflow">codeflow</a> is in Core from version 0.25.0. This is a whole program for the authorization request, <code>src/main.rt</code>:</p>
+{code(r'''#![total]
+
+use stack_codeflow::{Policy, check_request, redirect_allowed};
+
+ghost { use Rattle.stack_codeflow.specs as codeflow };
+ghost { from RattleOwnership.References use RefValue };
+
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// Show an error to the person. Never send them to this URI.
+    ShowError,
+    /// The redirect URI is right, and PKCE is not. Send `invalid_request` to the client at this URI.
+    TellClient,
+}
+
+/// An authorization request. Store what comes back with the code.
+fn authorize<'a>(registered: &[&[u8]], redirect: &[u8], challenge: Option<&'a [u8]>, method: Option<&[u8]>) -> Result<&'a [u8], Refused>
+    ensures checked {
+        (stored : _) → result ≡ Ok stored
+            → codeflow.Allowed registered.now redirect.now × codeflow.IsChallenge stored.now × (challenge ≡ Some stored)
+                × ((name : RefValue (List ℕ)) × (method ≡ Some name) × (name.now ≡ [ 83, 50, 53, 54 ])) -- S256
+    }
+    ensures told { result ≡ Err types.TellClient → codeflow.Allowed registered.now redirect.now }
+{
+    if !redirect_allowed(registered, redirect) {
+        return Err(Refused::ShowError);
+    }
+    match check_request(Policy::Required, challenge, method) {
+        Ok(Some(stored)) => Ok(stored),
+        Ok(None) => Err(Refused::TellClient),
+        Err(_) => Err(Refused::TellClient),
+    }
+}
+
+fn main() -> u8 {
+    let registered: [&[u8]; 2] = [b"https://good.example/cb", b"http://127.0.0.1/cb"];
+    let challenge: Option<&[u8]> = Some(b"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    let right = authorize(&registered, b"http://127.0.0.1:51004/cb", challenge, Some(b"S256")).is_ok();
+    let stolen = authorize(&registered, b"https://good.example@evil.example/cb", challenge, Some(b"S256")).is_ok();
+    let plain = authorize(&registered, b"https://good.example/cb", challenge, Some(b"plain")).is_ok();
+    if right && !stolen && !plain { 0 } else { 1 }
+}''')}
+<p>The lines with <code>ensures</code> are the contract. The proof is short, because the library has done the work. This is <code>proofs/Lib.antt</code>:</p>
+{code(r'''from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)''')}
+<p>To start from a finished project with all three functions, <code>may_register</code>, <code>authorize</code> and <code>redeem</code>, run:</p>
+{code(f'''{INSTALL}
+rattle-stack setup login --with codeflow''')}
+
+<h2>What the proof says</h2>
+<p>For every list of entries and every request, and not only for the ones that we tried:</p>
+<ul>
+  <li><strong><code>checked</code>:</strong> if a challenge comes back, then the redirect URI is allowed by our <a href="{CORE}/blob/v0.25.0/codeflow/specs/Defs.antt">written definition</a>, which quotes the RFCs. The method is <code>S256</code>, and the challenge is the one of the request and has the right form.</li>
+  <li><strong><code>told</code>:</strong> the answer <code>TellClient</code> comes only if the redirect URI is allowed. So whoever redirects only then never sends an error to a wrong place.</li>
+  <li><strong>In the library itself</strong>, both directions are proved: what the definition allows passes, and nothing else does. What is let through differs from its entry in the port at most.</li>
+</ul>
+<p>We changed the program so that it answers <code>TellClient</code> for a wrong redirect URI, and the prover refused it at <code>told</code>. For the listing above, and for the project that <code>setup</code> makes, we ran the quick check of the proofs, which Rattle calls a trial, and it passed. We have not run a full build of this listing alone.</p>
+
+<h2>What the proof does not say</h2>
+<ul>
+  <li><strong>Nothing about your server.</strong> Codes that work once, the time, the client, the login and the page for errors are up to you.</li>
+  <li><strong>Nothing about security itself.</strong> That nobody finds the secret for a hash is an assumption about SHA-256 and about the random bytes of the client.</li>
+  <li><strong>Nothing about timing.</strong></li>
+  <li><strong>Nothing about the programs in Python and Node.js.</strong> They are tested against the model, and not proved.</li>
+</ul>
+<p>We attacked the library before its release, with 134 wrong programs and definitions. The prover refused 113. Of the 21 that it accepted, 12 were wrong definitions with code that agreed, and 1 passed an example whose contract said too little. These 13 are fixed. The other 8 were harmless. <a href="{CORE}/blob/v0.25.0/docs/contract-attacks/round-15.md">The report</a> also has the mistakes in our own advice: our first example gave one answer for a wrong redirect URI and for wrong PKCE. No independent review. Rattle is a research toolchain, and nobody has audited the library.</p>""",
     ),
     dict(
         slug="encrypt-with-aes-gcm-in-proved-code",
@@ -2961,7 +3513,7 @@ age -d -i key.txt hello.age""")}
   <li><strong>A wrong definition, with code that makes the same mistake:</strong> 22. In one, the metadata address of the clouds, 169.254.169.254, counted as reachable from everywhere. New lemmas refuse all of them now.</li>
   <li><strong>Things that do no harm to the result:</strong> 13. These stay open.</li>
 </ul>
-<p>The fifteenth and sixteenth rounds were on the checks of a login server and on a gate for servers on your own computer, before their release. They had 237 programs, and 30 were accepted:</p>
+<p>The fifteenth and sixteenth rounds were on <a href="../check-oauth-redirect-uris-and-pkce/">the checks of a login server</a> and on a gate for servers on your own computer, before their release. They had 237 programs, and 30 were accepted:</p>
 <ul>
   <li><strong>A wrong definition, with code that makes the same mistake:</strong> 15. In one, the address 0.0.0.0 counted as a name of the local server. New lemmas refuse all of them now.</li>
   <li><strong>An example whose contract said too little:</strong> 6, all fixed. One took a weak way to prove a login for the strong one.</li>

@@ -147,6 +147,7 @@ refused</code></pre>
   <li><strong>Encrypted tokens (JWE).</strong></li>
   <li><strong>Fetching keys.</strong> <code>key_id</code> reads the <code>kid</code> of a token so that you can pick a key. Anyone can have written it. <a href="https://github.com/rattle-stack/core/tree/v0.25.0/jwk">jwk</a> finds the key with that id in a key set that you fetched.</li>
   <li><strong>Replay.</strong> Nothing remembers a <code>jti</code>, so a token can be used again until it expires.</li>
+  <li><strong>Giving out tokens.</strong> A login server does that. <a href="../check-oauth-redirect-uris-and-pkce/">Another guide</a> shows two checks that it needs.</li>
   <li><strong>Your own claims.</strong> After <code>Ok</code>, the payload is at the start of <code>out</code>. Read it with Core's <a href="https://github.com/rattle-stack/core/tree/v0.25.0/json">json</a> library.</li>
   <li><strong>Some unusual tokens.</strong> A header of more than 1024 bytes and a date with a fraction are refused, though RFC 7519 allows them.</li>
 </ul>
