@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.18.0"
-CORE_VERSION = "0.21.0"
+CORE_VERSION = "0.22.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.21.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -269,10 +269,10 @@ for a published library with contracts and proofs. Show me the dependency change
   <li><strong>Check which bot or agent sent a request:</strong> <a href="{CORE}/tree/v0.20.0/botauth">botauth</a>, for Web Bot Auth, in the forms that OpenAI and Google document. Your server fetches the keys and remembers nonces. <a href="../check-a-web-bot-auth-signature-with-proved-code/">A guide</a> has a small program.</li>
   <li><strong>Check or make another HTTP signature:</strong> <a href="{CORE}/tree/v0.20.0/httpsig">httpsig</a>, from RFC 9421 with Ed25519. It does not read HTTP, find keys or stop replays.</li>
   <li><strong>Check that a body fits its <code>Content-Digest</code>:</strong> <a href="{CORE}/tree/v0.20.0/digest">digest</a>, from RFC 9530. A signature covers the body only through that header.</li>
-  <li><strong>Check a signed COSE message:</strong> <a href="{CORE}/tree/v0.20.0/cose">cose</a>, for COSE_Sign1 from RFC 9052 with Ed25519 or ECDSA on P-256. CBOR Web Tokens are often in this form. It takes only deterministic CBOR and does not look at the claims of a token.</li>
+  <li><strong>Sign or check a COSE message:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/cose">cose</a>, for COSE_Sign1 from RFC 9052 with Ed25519 or ECDSA on P-256. CBOR Web Tokens are often in this form. It takes only deterministic CBOR and does not look at the claims of a token.</li>
   <li><strong>Check a passkey login:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/passkey">passkey</a>, from the WebAuthn standard, for keys on P-256 and Ed25519. <a href="{CORE}/tree/v{CORE_VERSION}/enroll">enroll</a> checks the registration before it. <a href="../check-a-passkey-login-with-proved-code/">A guide</a> says which steps stay with your server.</li>
   <li><strong>Check a login code:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/otp">otp</a>, the codes of authenticator apps, from RFC 4226 and RFC 6238. It never accepts the same time step twice. <a href="{CORE}/tree/v{CORE_VERSION}/base32">base32</a> reads the secret that a person typed.</li>
-  <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a>, from RFC 9180. You bring fresh random bytes for every message.</li>
+  <li><strong>Encrypt to somebody's public key:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/hpke">hpke</a> with X25519, or <a href="{CORE}/tree/v{CORE_VERSION}/hpkep256">hpkep256</a> with P-256, from RFC 9180. You bring fresh random bytes for every message.</li>
   <li><strong>Lock a file with a passphrase:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/agepass">agepass</a>, for the age format. What it writes is proved to open again with the same passphrase. Two finished commands <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_passphrase_encrypt">lock</a> and <a href="{CORE}/tree/v{CORE_VERSION}/examples/age_passphrase_decrypt">open</a> files.</li>
   <li><strong>Split a key among people:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/shamir">shamir</a>. Any k shares give it back. <a href="../split-a-secret-with-proved-code/">A guide</a> says what is proved about fewer.</li>
   <li><strong>Check a public log:</strong> <a href="{CORE}/tree/v{CORE_VERSION}/merkle">merkle</a>, for the trees of RFC 9162 that Certificate Transparency uses. <a href="{CORE}/tree/v{CORE_VERSION}/checkpoint">checkpoint</a> checks the log's signature too, and is tested on an entry of Go's checksum database. The command <a href="{CORE}/tree/v{CORE_VERSION}/examples/log_check">log_check</a> does both for one entry. <a href="../check-that-an-entry-is-in-a-public-log/">A guide</a> checks a real one.</li>
@@ -2288,14 +2288,14 @@ age -d -i key.txt hello.age""")}
     dict(
         slug="can-a-proved-program-still-be-wrong",
         question="Can a proved program still be wrong?",
-        summary="Yes, if its contract says too little. We tried 767 wrong programs on our own contracts, and 145 were accepted.",
-        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 767 wrong programs "
-                "on the contracts of our own libraries, in nine rounds. The prover refused 622 and accepted 145. None of the 145 was a bug in our libraries."),
+        summary="Yes, if its contract says too little. We tried 869 wrong programs on our own contracts, and 162 were accepted.",
+        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 869 wrong programs "
+                "on the contracts of our own libraries, in ten rounds. The prover refused 707 and accepted 162. None of the 162 was a bug in our libraries."),
         body=f"""<h2>An example</h2>
 <p>A function that reads messages from a stream returns a status, and callers compare it with public constants such as <code>NEED_MORE</code> and <code>TRUNCATED</code>. The contract said what the numbers 0 to 5 mean. It did not say which constant has which number. With those two constants swapped, every proof still passed, and a caller would wait forever on a stream that was cut off.</p>
 <p>One more clause fixed it. The swapped version is refused now.</p>
 
-<h2>What the 145 were</h2>
+<h2>What the 162 were</h2>
 <p>The first round had 171 programs, and 13 were accepted:</p>
 <ul>
   <li><strong>Constants without a value in the contract:</strong> 3, all fixed.</li>
@@ -2327,12 +2327,18 @@ age -d -i key.txt hello.age""")}
   <li><strong>A contract that said too little:</strong> 2, both fixed.</li>
   <li><strong>Things a contract about results cannot see, or that do no harm:</strong> 16. Nine of them show something about a secret in their running time. We use them to test our timing test, and it got better by that.</li>
 </ul>
+<p>The tenth round was on HPKE with P-256 and on ES256 signing for tokens and COSE messages, before their release. It had 102 programs, and 17 were accepted:</p>
+<ul>
+  <li><strong>A wrong definition, with code that makes the same mistake:</strong> 11. One never counted its messages, so each of them got the same key and nonce. New lemmas refuse all of them now.</li>
+  <li><strong>Things that do no harm to the result:</strong> 6. These stay open.</li>
+</ul>
 
 <h2>When the contract is right and the standard is not enough</h2>
 <p>The finding that mattered most was not in any contract. Eight public keys of Ed25519 are so weak that anyone can write a signature for them. RFC 8032 does not refuse them, so our definition did not either, and the code was proved to do exactly that. The minisign program does refuse them. Since Core 0.18.0, so do our libraries for minisign and PASETO.</p>
 <p>Later we found a mistake in an example of ours. It checked the signature of a web request, and did not ask that the signature covers the path. So a signature for one page was good for another. The library did exactly what its contract says. The example asked it for too little. We corrected it before the release.</p>
 <p>In the sixth round we found a mistake in our advice. The README of our library for HTTP signatures took the host name from the request. With that, a site that a bot visits can send the bot's signed headers on to you and pass as the bot. Use the name of your own server. No proof could find this, because the library cannot know where a value comes from.</p>
 <p>In the eighth round we gave our Web Push library the time in milliseconds, as many languages count it. It made a token that every push service refuses, and the proof was right about it. The library refuses such times now.</p>
+<p>In the tenth round we found a warning that was false. Our library for HPKE wants fresh random bytes for each message, and its README said that with AES-GCM others can make messages if you use the same bytes twice. With ChaCha20-Poly1305 they can too. We made 200 such messages, and the library opened all of them. A reader could have taken the wrong one of the two for safe. We corrected it before the release.</p>
 <p>So compare your definition with what the programs that people use really refuse, and not only with the standard.</p>
 
 <h2>Try it on your own code</h2>
@@ -2342,7 +2348,7 @@ age -d -i key.txt hello.age""")}
   <li>Put that program under the same contract and run the prover.</li>
   <li>If it passes, add a clause. Then check that the wrong program is refused and the real one still passes.</li>
 </ol>
-<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all nine rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all ten rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
     ),
 ]
 

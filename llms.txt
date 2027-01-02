@@ -33,7 +33,7 @@ Before writing a byte reader, parser or numeric helper in Rattle by hand, check 
 - [Can I sign a file with proved code?](https://rattle-stack.github.io/guides/sign-a-file-with-proved-code/): A command that signs files for minisign, and is proved to write only a signature that verifies.
 - [Can I decrypt an age file with proved code?](https://rattle-stack.github.io/guides/decrypt-an-age-file-with-proved-code/): A command that decrypts age files, and is proved to write nothing until the whole file has passed.
 - [Can I encrypt a file with proved code?](https://rattle-stack.github.io/guides/encrypt-a-file-with-proved-code/): A command that encrypts files the age program can open, with a proof of exactly which file it writes.
-- [Can a proved program still be wrong?](https://rattle-stack.github.io/guides/can-a-proved-program-still-be-wrong/): Yes, if its contract says too little. We tried 767 wrong programs on our own contracts, and 145 were accepted.
+- [Can a proved program still be wrong?](https://rattle-stack.github.io/guides/can-a-proved-program-still-be-wrong/): Yes, if its contract says too little. We tried 869 wrong programs on our own contracts, and 162 were accepted.
 
 ## Source
 
