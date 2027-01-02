@@ -14,10 +14,10 @@ BASE = "https://rattle-stack.github.io/"
 REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
-CLIENT = "0.19.0"
+CLIENT = "0.20.0"
 CORE_VERSION = "0.23.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
-STARTER_CORE = "0.22.0"
+STARTER_CORE = "0.23.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
 # Public by design. Search engines that support IndexNow read it back from /KEY.txt.
 INDEXNOW_KEY = "d434c5c163305bad9586d07c85b94874"
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All seventy-two libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All seventy-five libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -2432,7 +2432,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): seventy-two libraries built with their proofs",
+              f"- [Core]({CORE}): seventy-five libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
