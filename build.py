@@ -15,7 +15,7 @@ REGISTRY = BASE + "registry/"
 TOOLS = "https://github.com/rattle-stack/tools"
 CORE = "https://github.com/rattle-stack/core"
 CLIENT = "0.20.0"
-CORE_VERSION = "0.23.0"
+CORE_VERSION = "0.24.0"
 # The Core version whose examples the current client carries. Other versions give a blank project.
 STARTER_CORE = "0.23.0"
 INSTALL = f'python3 -m pip install "rattle-init=={CLIENT}"'
@@ -172,7 +172,7 @@ pub fn packet_length(data: &[u8]) -> (usize, u16, bool)
   <li><strong>spans</strong> takes a byte range or keeps the original cursor on short input.</li>
   <li><strong>text</strong> decodes a UTF-8 scalar and finds a delimiter without reading past the field.</li>
 </ul>
-<p>All seventy-five libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
+<p>All seventy-seven libraries are in <a href="{REGISTRY}packages/">the directory</a> with their install lines.</p>
 
 <h2>Try it</h2>
 {code(f'''{INSTALL}
@@ -1109,6 +1109,237 @@ fn message(
 
 <h2>How do I send one without Rattle?</h2>
 <p>Use <a href="https://github.com/web-push-libs/web-push">web-push</a> for Node.js or <a href="https://github.com/web-push-libs/pywebpush">pywebpush</a> for Python. Both were still being changed in December 2026.</p>""",
+    ),
+    dict(
+        slug="fetch-a-user-url-without-ssrf",
+        question="How do I fetch a URL from a user without SSRF?",
+        summary="How to prevent server-side request forgery when your server fetches a URL from a user: what to check, in which order, with programs to copy.",
+        answer=("To prevent SSRF when your server fetches a URL that a user gave, do not judge the text. Take the URL apart once, allow only <code>http</code> and <code>https</code> and their ports, "
+                "look the name up once, and check every IP address that comes back. Then connect to an address that you checked, and not to the name. "
+                "Keep the name for the <code>Host</code> header and the certificate. Use no proxy, and do all of it again for each redirect, or follow none. "
+                "Below are a program in Python, the same step for Node.js, and two proved libraries for Rattle."),
+        body=f"""<h2>What is SSRF?</h2>
+<p>SSRF means server-side request forgery, <a href="https://cwe.mitre.org/data/definitions/918.html">CWE-918</a>. Webhooks, link previews and "import from URL" all make your server send a request to a place that a stranger chose. Your server can reach machines that the stranger cannot: itself, your database, and the metadata service of your cloud.</p>
+<p>If you know all the servers that you need, keep a list of them and compare the whole host name with it. That is the easiest way out. Do not compare only the start or the end: <code>https://good.example.evil.example/</code> starts with <code>https://good.example</code>, and <code>evilgood.example</code> ends with <code>good.example</code>. The rest of this page is for when you cannot make such a list.</p>
+
+<h2>Why does a list of bad names or a pattern fail?</h2>
+<p>This looks like a check:</p>
+{code("""BLOCKED = ("localhost", "127.", "10.", "192.168.", "169.254.")
+
+def looks_safe(host):
+    return not host.startswith(BLOCKED)
+
+for host in ("127.0.0.1", "2130706433", "0x7f.1", "[::1]", "[::ffff:169.254.169.254]", "intranet"):
+    print(host, looks_safe(host))""")}
+<p>It stops the first one and says <code>True</code> to the other five. A longer list does not help, because anybody can let a name of their own point to <code>127.0.0.1</code>. Nothing in that name looks wrong.</p>
+
+<h2>Two programs can see two hosts in one text</h2>
+<p>If one program checks the text and another one fetches it, they may not mean the same server. Try it. It connects to nothing:</p>
+{code(r'''python3 -c 'from urllib.parse import urlsplit; print(urlsplit(r"http://good.example\@evil.example/").hostname)'
+node -p 'new URL(String.raw`http://good.example\@evil.example/`).hostname' ''')}
+<p>Python 3.15 prints <code>evil.example</code>, and Node.js 24 prints <code>good.example</code>. Neither has a bug here. They follow two standards. The <a href="https://url.spec.whatwg.org/">URL Standard</a> of the WHATWG reads the backslash as a slash, so the host ends there. <a href="https://www.rfc-editor.org/rfc/rfc3986">RFC 3986</a> does not allow a backslash at all, but its rule for splitting a text takes everything before the <code>@</code> for a user name.</p>
+<p>IP addresses have several spellings too:</p>
+<ul>
+  <li><strong><code>2130706433</code></strong> is <code>127.0.0.1</code> as one number. Python's <code>ipaddress</code> says that it is no address. But <code>urlopen("http://2130706433/")</code> in the same Python connects to <code>127.0.0.1</code>.</li>
+  <li><strong><code>0177.0.0.1</code></strong> is <code>127.0.0.1</code> if a zero in front means octal. The URL Standard says so, and so does the system function <code>getaddrinfo</code> on Ubuntu 24.04. On our Mac the same function gives <code>177.0.0.1</code>, a public address that belongs to somebody else.</li>
+  <li><strong><code>::ffff:169.254.169.254</code></strong> is an IPv4 address <a href="https://www.rfc-editor.org/rfc/rfc4291#section-2.5.5.2">inside an IPv6 address</a>. It is in no IPv4 network by its form. In Python, <code>ip_address("::ffff:169.254.169.254") in ip_network("169.254.0.0/16")</code> is <code>False</code>. Take the IPv4 address out first, with <code>ipv4_mapped</code>.</li>
+</ul>
+<p>RFC 3986 warns about such spellings in <a href="https://www.rfc-editor.org/rfc/rfc3986#section-7.4">section 7.4</a>. The way out is to take the text apart once, and to hand on the parts and the address, never the text.</p>
+
+<h2>The name can lead somewhere else the second time</h2>
+<p>Say you look a name up, see a public address, and give the URL to your HTTP client. The client looks the name up again. Whoever owns the name can answer with a public address first and with <code>127.0.0.1</code> a moment later. A DNS answer may have a lifetime of zero, which means by <a href="https://www.rfc-editor.org/rfc/rfc1035#section-3.2.1">RFC 1035</a> that nobody should keep it. This is called DNS rebinding.</p>
+<p>We played it through on one computer with a resolver that gives two answers. The check saw <code>8.8.8.8</code> and passed, and then <code>urlopen</code> read a page from <code>127.0.0.1</code>.</p>
+<p>So look the name up once, check the addresses, and connect to one of these addresses.</p>
+
+<h2>Redirects start everything again</h2>
+<p>A good server can answer with <code>302</code> and <code>Location: http://127.0.0.1/admin</code>. Python's <code>urlopen</code> follows that, and so does <code>fetch</code> in Node.js, because <code>follow</code> is the default in the <a href="https://fetch.spec.whatwg.org/#concept-request-redirect-mode">Fetch Standard</a>. We tried both against a server on <code>127.0.0.1</code>.</p>
+<p>The easiest answer is to follow none. In <code>fetch</code>, write <code>redirect: "error"</code>. If you need redirects, join the new address with the old one, because it may be relative. Then start from the top, with every check, and stop after a few.</p>
+
+<h2>A proxy undoes your check</h2>
+<p>With a proxy, your server does not connect to the address that you checked. The proxy gets the URL, looks the name up itself, and connects to what it finds.</p>
+<p>This can happen without a word in your code. Python's <code>urllib</code> <a href="https://docs.python.org/3/library/urllib.request.html#urllib.request.getproxies">takes a proxy</a> from variables such as <code>http_proxy</code>. Node.js 24 does it <a href="https://nodejs.org/docs/latest-v24.x/api/cli.html#--use-env-proxy">if you turn it on</a> with <code>NODE_USE_ENV_PROXY=1</code>. Turn proxies off for these requests. If your network lets you out only through a proxy, then the proxy has to check the addresses.</p>
+
+<h2>Which addresses lead inside?</h2>
+<p>IANA keeps the lists of special addresses, for <a href="https://www.iana.org/assignments/iana-ipv4-special-registry/">IPv4</a> and for <a href="https://www.iana.org/assignments/iana-ipv6-special-registry/">IPv6</a>. Each row says whether the block is globally reachable. Allow only what is. That also keeps out the metadata services of these clouds, by the addresses in their own documents:</p>
+<ul>
+  <li><strong><code>169.254.169.254</code></strong> at <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html">AWS</a>, <a href="https://docs.cloud.google.com/compute/docs/metadata/querying-metadata">Google Cloud</a>, <a href="https://learn.microsoft.com/en-us/azure/virtual-machines/instance-metadata-service">Azure</a> and <a href="https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/gettingmetadata.htm">Oracle Cloud</a>.</li>
+  <li><strong>With IPv6:</strong> <code>fd00:ec2::254</code> at AWS, <code>fd20:ce::254</code> at Google Cloud and <code>fd00:c1::a9fe:a9fe</code> at Oracle Cloud.</li>
+  <li><strong><code>100.100.100.200</code></strong> at <a href="https://www.alibabacloud.com/help/en/ecs/user-guide/view-instance-metadata">Alibaba Cloud</a>.</li>
+  <li><strong><code>169.254.170.23</code></strong> for the <a href="https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html">credentials of a pod</a> in Amazon EKS.</li>
+</ul>
+<p>At AWS, such a page can hold <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-security-credentials.html">temporary keys</a> of your server's role. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html">Set AWS to accept only IMDSv2</a>, which needs a token from a <code>PUT</code> request first. Google Cloud and Azure refuse a request without a special header. That helps if a check fails. It does not protect your other servers.</p>
+<p><strong>Some public addresses lead inside too</strong>, and no registry tells you:</p>
+<ul>
+  <li><a href="https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16"><code>168.63.129.16</code></a> leads to services of the Azure platform.</li>
+  <li><a href="https://docs.cloud.google.com/vpc/docs/configure-private-google-access"><code>199.36.153.4/30</code> and <code>199.36.153.8/30</code></a> lead to Google's own services from inside Google Cloud.</li>
+  <li>Your own servers may have public addresses, above all with IPv6.</li>
+</ul>
+<p>Block the ones that matter to you. This list is not complete.</p>
+
+<h2>Connect to the address, keep the name</h2>
+<p>The server on the other side still has to know which site you want, so send the name in the <code>Host</code> header. For <code>https</code>, give the name to TLS as well, and check the certificate against the name. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-4.3.4">RFC 9110</a> demands this check. Never turn it off to make a connection to an address work.</p>
+<p>Allow only the ports that you need. Otherwise your server can be used to knock on any port of any machine, such as 25 for mail.</p>
+
+<h2>A program in Python</h2>
+<p>This needs only Python's own library. Save it as <code>fetch.py</code>:</p>
+{code(r'''"""fetch.py URL: get a URL from a stranger, or say why not."""
+import http.client
+import ipaddress
+import socket
+import ssl
+import sys
+from urllib.parse import urlsplit
+
+PORTS = {"http": 80, "https": 443}
+LIMIT = 1_000_000
+# A public address that leads inside, and networks that some versions of Python call global. Add your own: see below.
+BLOCKED = [ipaddress.ip_network(n) for n in (
+    "168.63.129.16/32", "192.88.99.0/24", "192.0.0.0/24", "2002::/16", "3fff::/20")]
+
+
+def may_connect(text):
+    address = ipaddress.ip_address(text)
+    if address.version == 6:
+        if address.ipv4_mapped:
+            address = address.ipv4_mapped
+        elif address not in ipaddress.ip_network("2000::/3"):
+            return False
+    return address.is_global and not address.is_multicast and not any(address in n for n in BLOCKED)
+
+
+def fetch(url):
+    parts = urlsplit(url)
+    if parts.scheme not in PORTS or not parts.hostname or "@" in parts.netloc or not url.isascii():
+        raise ValueError("not a plain http or https URL")
+    name, port = parts.hostname, PORTS[parts.scheme]
+    if parts.port not in (None, port):
+        raise ValueError("this port is not allowed")
+
+    # Look the name up once, and keep the addresses.
+    found = [entry[4][0] for entry in socket.getaddrinfo(name, port, type=socket.SOCK_STREAM)]
+    if not found or not all(may_connect(address) for address in found):
+        raise ValueError("the name leads to an address that is not allowed")
+
+    # Connect to the address. The name is only for the Host header and the certificate.
+    sock = socket.create_connection((found[0], port), timeout=5)
+    try:
+        if parts.scheme == "https":
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=name)
+            connection = http.client.HTTPSConnection(name, port)
+        else:
+            connection = http.client.HTTPConnection(name, port)
+        connection.auto_open = 0
+        connection.sock = sock
+        connection.request("GET", (parts.path or "/") + ("?" + parts.query if parts.query else ""))
+        answer = connection.getresponse()
+        if answer.status != 200:
+            raise ValueError(f"status {answer.status}")
+        body = answer.read(LIMIT + 1)
+        if len(body) > LIMIT:
+            raise ValueError("the answer is too long")
+        return body
+    finally:
+        sock.close()
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.buffer.write(fetch(sys.argv[1]))
+    except (ValueError, OSError, http.client.HTTPException) as why:
+        sys.exit(f"refused: {why}")''')}
+<p>We ran it with Python 3.9.6, 3.12.3 and 3.15.3. It refused these, and made no connection:</p>
+{code(r"""http://127.0.0.1/            http://2130706433/         http://127.1/
+http://[::1]/                http://169.254.169.254/    http://[::ffff:169.254.169.254]/
+http://[fd00:ec2::254]/      http://[fd20:ce::254]/     http://100.100.100.200/
+http://168.63.129.16/        http://8.8.8.8:25/         http://good.example\@127.0.0.1/""")}
+<p><code>http://0177.0.0.1/</code> shows why the order matters. Ubuntu reads it as <code>127.0.0.1</code>, and the program refuses it. Our Mac reads it as <code>177.0.0.1</code>, a public address, and the program would connect to just that one. In both cases it is the address that was checked.</p>
+<p>With servers of our own on <code>127.0.0.1</code>, and the address rule turned off for this test, we also saw that it looks a name up once, ignores <code>http_proxy</code>, does not follow a redirect, stops at a million bytes, and refuses a certificate for another name.</p>
+<p>What it does not do:</p>
+<ul>
+  <li><strong>Limit the whole time.</strong> The five seconds are for each step. A server that sent one byte per second kept it busy for eight. The lookup of the name has no limit at all. Run it where you can stop it from outside.</li>
+  <li><strong>Try a second address</strong> if the first does not answer.</li>
+  <li><strong>Know the newest tables.</strong> <code>is_global</code> uses the table of your Python version. <a href="https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv4Address.is_global">Python 3.13 corrected some mistakes</a> in it. The program adds a few rules of its own, such as for multicast and for <code>2002::/16</code>, where an IPv6 address can have an inside IPv4 address in it. We compared it with our model of IANA's tables on 517,494 addresses, with Python 3.9.6, 3.12.3 and 3.15.3. It let in none that the model refuses. It refuses some that are reachable, such as all of <code>64:ff9b::/96</code>.</li>
+</ul>
+
+<h2>The same step in Node.js</h2>
+<p>Look the name up once with <code>dns.promises.lookup(name, {{ all: true }})</code> and check each address. Check also that <code>url.protocol</code> is <code>https:</code> and that <code>url.port</code> is empty, which means 443. Then connect like this. It is for a URL with a name, and not with an address:</p>
+{code("""// The address has passed the check. The name is for the Host header and the certificate.
+import { request } from "node:https";
+
+export function get(url, address, done) {
+  return request({
+    host: address, port: url.port || 443, path: url.pathname + url.search,
+    servername: url.hostname, headers: { host: url.host }, agent: false,
+  }, done).end();
+}""")}
+<p>With Node.js 24.20, this reached our test server under its name, and refused it under another name with <code>ERR_TLS_CERT_ALTNAME_INVALID</code>. It does not follow redirects. <code>agent: false</code> also keeps it from the proxy that <code>NODE_USE_ENV_PROXY</code> sets. It has no limits for time and size, so add yours.</p>
+
+<h2>With proved libraries in Rattle</h2>
+<p><a href="https://github.com/anthropics/rattle">Rattle</a> is a language whose compiler checks proofs about your code. First <a href="../add-a-rattle-dependency/">add Core to your project</a>. Two libraries for this job are in Core from version 0.24.0:</p>
+<ul>
+  <li><strong><a href="{CORE}/tree/v0.24.0/weburl">weburl</a></strong> takes an http or https URL apart. It refuses what the two standards read differently, such as a backslash, an <code>@</code>, or <code>0177.0.0.1</code>.</li>
+  <li><strong><a href="{CORE}/tree/v0.24.0/ipaddr">ipaddr</a></strong> reads addresses and networks, and says whether an address is globally reachable by the tables of IANA.</li>
+</ul>
+{code("""use stack_ipaddr::{Address, is_global, unmapped};
+use stack_weburl::{Host, WebUrl, read};
+
+ghost { use Rattle.stack_ipaddr.specs.Networks as networks };
+ghost { use Rattle.stack_weburl.specs as weburl };
+ghost { use Rattle.stack_weburl.types as types_of };
+
+/// The first example of the README: a URL that a user gave, if a server may try to fetch it. If the host is a name, look it up
+/// once, give each address to `may_connect`, and connect to one of those. Proved from the contracts.
+fn to_fetch(text: &[u8]) -> Option<WebUrl<'_>>
+    ensures form { (url : _) → result ≡ Some url → weburl.IsUrl url text.now }
+    ensures port { (url : _) → result ≡ Some url → (url.port ≡ 80) ⊎ (url.port ≡ 443) }
+    ensures reachable {
+        (url : _) (address : _) → result ≡ Some url → url.host ≡ types_of.Address address
+            → networks.global (networks.unmapped address) ≡ true
+    }
+{
+    let url = read(text)?;
+    if url.port != 80 && url.port != 443 {
+        return None;
+    }
+    match url.host {
+        Host::Address(address) => if may_connect(address) { Some(url) } else { None },
+        Host::Name(_) => Some(url),
+    }
+}
+
+fn may_connect(address: Address) -> bool
+    ensures value { result ≡ networks.global (networks.unmapped address) }
+{
+    is_global(unmapped(address))
+}""")}
+<p>Put <code>#![total]</code> at the top of the file. The same two functions are in <a href="{CORE}/blob/v0.24.0/weburl/tests/src/main.rt">the tests of weburl</a>, with these cases:</p>
+<ul>
+  <li><strong>Some:</strong> <code>https://good.example/hook?id=7</code>, <code>http://8.8.8.8/</code> and <code>https://[2606:4700:4700::1111]:443/</code>.</li>
+  <li><strong>None:</strong> <code>http://[::ffff:169.254.169.254]/</code>, <code>http://2130706433/</code>, <code>http://good.example:25/</code> and <code>http://good.example\\@127.0.0.1/</code>.</li>
+</ul>
+<p>If the host is a <code>Name</code>, you are not done. Look it up once, give every address to <code>may_connect</code>, and connect to one that passed. Send <code>url.authority</code> as the <code>Host</code> header, and check the certificate against the name. If <code>url.path</code> is empty, ask for <code>/</code>. Never send <code>url.fragment</code>.</p>
+
+<h2>What the proof says</h2>
+<p>For every text, and not only for the ones that we tried:</p>
+<ul>
+  <li><strong><code>form</code>:</strong> what comes back is a URL by our <a href="{CORE}/blob/v0.24.0/weburl/specs/Defs.antt">written definition</a>, and its parts are the parts of your text.</li>
+  <li><strong><code>port</code>:</strong> the port is 80 or 443.</li>
+  <li><strong><code>reachable</code>:</strong> if the host is an address, then it is globally reachable by the tables, also if it was an IPv4 address inside an IPv6 one.</li>
+</ul>
+<p>We took the check of the port out, and the prover refused the program at <code>port</code>. We let every address through, and it refused that at <code>reachable</code>. For the listing above we ran the quick check of the proofs, which Rattle calls a trial, and it passed. We have not run a full build of this listing alone.</p>
+
+<h2>What the proof does not say</h2>
+<ul>
+  <li><strong>Nothing about DNS or connections.</strong> The libraries look nothing up and connect to nothing. One lookup, the right address, the certificate, redirects, proxies and limits stay with your program.</li>
+  <li><strong>That an accepted URL is safe.</strong> <code>http://localhost/</code> comes back as a name. Only the address shows where it leads.</li>
+  <li><strong>That both standards agree on what is accepted.</strong> This is tested and not proved. Python's <code>urlsplit</code>, <code>URL</code> in Node.js 24 and the pattern in RFC 3986 found the same parts in all 40,019 accepted texts of our test.</li>
+  <li><strong>That the tables fit your network.</strong> They are those of IANA on 2 January 2027, and they do not know <code>168.63.129.16</code> or your own servers. Block those with <code>contains</code> from ipaddr. If you block IPv4 networks, block them in <code>64:ff9b::/96</code> too, because a network with NAT64 can translate such an address back. <a href="{CORE}/tree/v0.24.0/ipaddr">The page of ipaddr</a> shows how.</li>
+</ul>
+<p>We attacked both libraries before their release, with 289 wrong programs and definitions. The prover refused 254. Of the 35 that it accepted, 22 were wrong definitions with code that agreed, and new lemmas refuse those now. The other 13 were harmless. The reports are <a href="{CORE}/blob/v0.24.0/docs/contract-attacks/round-13.md">here for ipaddr</a> and <a href="{CORE}/blob/v0.24.0/docs/contract-attacks/round-14.md">here for weburl</a>. No independent review. Rattle is a research toolchain, and nobody has audited the libraries.</p>
+
+<h2>One more wall</h2>
+<p>A check in your code can have a hole. So let the program that fetches run where it can reach nothing inside: on a machine or in a network of its own, with a firewall that lets it out only to the internet. Give it no keys. Do not show users why a fetch failed, because "refused" and "no answer" tell them what is there.</p>
+<p>The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html">OWASP cheat sheet on SSRF</a> has more on lists of allowed servers.</p>""",
     ),
     dict(
         slug="encrypt-with-aes-gcm-in-proved-code",
@@ -2290,14 +2521,14 @@ age -d -i key.txt hello.age""")}
     dict(
         slug="can-a-proved-program-still-be-wrong",
         question="Can a proved program still be wrong?",
-        summary="Yes, if its contract says too little. We tried 1,165 wrong programs on our own contracts, and 203 were accepted.",
-        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 1,165 wrong programs "
-                "on the contracts of our own libraries, in twelve rounds. The prover refused 962 and accepted 203. None of the 203 was a bug in our libraries."),
+        summary="Yes, if its contract says too little. We tried 1,454 wrong programs on our own contracts, and 238 were accepted.",
+        answer=("Yes. A proof shows that code meets its contract, not that the contract says enough. We tried 1,454 wrong programs "
+                "on the contracts of our own libraries, in fourteen rounds. The prover refused 1,216 and accepted 238. None of the 238 was a bug in our libraries."),
         body=f"""<h2>An example</h2>
 <p>A function that reads messages from a stream returns a status, and callers compare it with public constants such as <code>NEED_MORE</code> and <code>TRUNCATED</code>. The contract said what the numbers 0 to 5 mean. It did not say which constant has which number. With those two constants swapped, every proof still passed, and a caller would wait forever on a stream that was cut off.</p>
 <p>One more clause fixed it. The swapped version is refused now.</p>
 
-<h2>What the 203 were</h2>
+<h2>What the 238 were</h2>
 <p>The first round had 171 programs, and 13 were accepted:</p>
 <ul>
   <li><strong>Constants without a value in the contract:</strong> 3, all fixed.</li>
@@ -2339,6 +2570,11 @@ age -d -i key.txt hello.age""")}
   <li><strong>A wrong definition, with code that makes the same mistake:</strong> 33. One checked every token with a key that was built in. In another, two dates changed places, and the example in the standard has the same date for both. New lemmas refuse all of them now.</li>
   <li><strong>Things that do no harm to the result:</strong> 8. These stay open.</li>
 </ul>
+<p>The thirteenth and fourteenth rounds were on IP addresses and web addresses, before their release. They had 289 programs, and 35 were accepted:</p>
+<ul>
+  <li><strong>A wrong definition, with code that makes the same mistake:</strong> 22. In one, the metadata address of the clouds, 169.254.169.254, counted as reachable from everywhere. New lemmas refuse all of them now.</li>
+  <li><strong>Things that do no harm to the result:</strong> 13. These stay open.</li>
+</ul>
 
 <h2>When the contract is right and the standard is not enough</h2>
 <p>The finding that mattered most was not in any contract. Eight public keys of Ed25519 are so weak that anyone can write a signature for them. RFC 8032 does not refuse them, so our definition did not either, and the code was proved to do exactly that. The minisign program does refuse them. Since Core 0.18.0, so do our libraries for minisign and PASETO.</p>
@@ -2347,6 +2583,7 @@ age -d -i key.txt hello.age""")}
 <p>In the eighth round we gave our Web Push library the time in milliseconds, as many languages count it. It made a token that every push service refuses, and the proof was right about it. The library refuses such times now.</p>
 <p>In the tenth round we found a warning that was false. Our library for HPKE wants fresh random bytes for each message, and its README said that with AES-GCM others can make messages if you use the same bytes twice. With ChaCha20-Poly1305 they can too. We made 200 such messages, and the library opened all of them. A reader could have taken the wrong one of the two for safe. We corrected it before the release.</p>
 <p>In the twelfth round it was our advice again. A passkey can sign its own registration, which shows that the sender has the private key. Our draft told servers to accept registrations without such a signature too. But the sender chooses which kind to send, so somebody without the key just leaves the signature out. We tried it, and it worked. The README now says that a server which accepts both has only the protection of the weaker one. The same round registered one of those eight weak keys and then logged in 200 times with one signature. The new library refuses them.</p>
+<p>In the fourteenth round it was a promise. The README of our library for web addresses said that the host that you check is the host that another program connects to. We gave the addresses that it accepts to 34 readers in nine languages. None found another host that exists, but three lost or spoiled some of the names. The README now says to hand on the address that you checked, and not the text. <a href="../fetch-a-user-url-without-ssrf/">A guide</a> shows how.</p>
 <p>So compare your definition with what the programs that people use really refuse, and not only with the standard.</p>
 
 <h2>Try it on your own code</h2>
@@ -2356,7 +2593,7 @@ age -d -i key.txt hello.age""")}
   <li>Put that program under the same contract and run the prover.</li>
   <li>If it passes, add a clause. Then check that the wrong program is refused and the real one still passes.</li>
 </ol>
-<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all twelve rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
+<p>The <a href="{CORE}/tree/v{CORE_VERSION}/docs/contract-attacks">full record</a> has every attempt, and the wrong programs of all fourteen rounds. The idea comes from <a href="https://github.com/anthropics/rattle/issues/1695">omnet-systems</a>, who found 22 gaps in their own library.</p>""",
     ),
 ]
 
@@ -2432,7 +2669,7 @@ def llms() -> str:
     lines += [f"- [{g['question']}]({BASE}guides/{g['slug']}/): {g['summary']}" for g in GUIDES]
     lines += ["", "## Source", "",
               f"- [Tools]({TOOLS}): command-line client, MCP server, Claude Code plugin, VS Code extension",
-              f"- [Core]({CORE}): seventy-five libraries built with their proofs",
+              f"- [Core]({CORE}): seventy-seven libraries built with their proofs",
               "- [Registry](https://github.com/rattle-stack/registry): the directory's reviewed metadata",
               "- [RattleBench](https://github.com/rattle-stack/rattlebench): tasks for coding agents", ""]
     return "\n".join(lines)
